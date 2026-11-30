@@ -4,6 +4,8 @@
 //   node scripts/story-shots.mjs --story examples/shell/story.tsx --out /tmp/shots
 //   node scripts/story-shots.mjs --story examples/shell/story.tsx --out /tmp/shots \
 //     --themes graphite,light --widths 1440x900,400x860
+//   node scripts/story-shots.mjs ... --tailwind   (draw Terminal* components too)
+//   node scripts/story-shots.mjs ... --fill 'input[role=combobox]' --text ex --suffix search
 //   node scripts/story-shots.mjs ... --click 'button[aria-label="Open menu"]' --suffix drawer
 //
 // The story reads ?theme=<id> (examples/shell/story.tsx does). Files are
@@ -19,8 +21,15 @@ import { chromium } from 'playwright-core'
 
 const ALL_THEMES = ['graphite', 'dark', 'light', 'linen', 'slate', 'dusk', 'tide', 'bbs', 'phosphor', 'october']
 
-function page() {
-    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+// With --tailwind the page loads Tailwind's play CDN with midnight-* mapped
+// to the --m-* variables, as a Tailwind host does, so the Terminal*
+// components in a story are drawn and themed too.
+const MIDNIGHT = ['base', 'surface', 'elevated', 'raised', 'input', 'border', 'border-subtle', 'border-glow', 'text-primary', 'text-secondary', 'text-body', 'text-muted', 'text-subdued', 'text-disabled', 'text-hint', 'text-label', 'accent', 'accent-bright', 'accent-glow']
+const STATES = { danger: '#ef4444', 'danger-bright': '#f87171', warning: '#f59e0b', 'warning-bright': '#fbbf24', success: '#10b981', 'success-bright': '#34d399', info: '#3b82f6', 'info-bright': '#60a5fa' }
+const TAILWIND = `<script src="https://cdn.tailwindcss.com/3.4.17"></script><script>tailwind.config={theme:{extend:{fontFamily:{'ibm-plex':['IBM Plex Mono','monospace']},colors:{midnight:${JSON.stringify({ ...Object.fromEntries(MIDNIGHT.map((k) => [k, `var(--m-${k})`])), ...STATES })}}}}}</script>`
+
+function page(tailwind = false) {
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${tailwind ? TAILWIND : ''}
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>html,body,#story{height:100%}body{margin:0;background:var(--studio-ground,#0f0e0d)}button{font:inherit}</style></head>
 <body><div id="story"></div><script src="/story.js"></script></body></html>`
@@ -57,6 +66,10 @@ async function main() {
             // Click this selector before the shot (open a drawer, a menu); the file gets a -<suffix>.
             click: { type: 'string' },
             suffix: { type: 'string', default: 'open' },
+            tailwind: { type: 'boolean', default: false },
+            // Type this text into this selector before the shot (a search field).
+            fill: { type: 'string' },
+            text: { type: 'string', default: '' },
             chrome: { type: 'string', default: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' },
         },
     })
@@ -71,7 +84,7 @@ async function main() {
             return res.end(js)
         }
         res.writeHead(200, { 'content-type': 'text/html' })
-        res.end(page())
+        res.end(page(values.tailwind))
     })
     await new Promise((r) => server.listen(0, '127.0.0.1', r))
     const name = basename(dirname(resolve(values.story)))
@@ -90,7 +103,11 @@ async function main() {
                     await tab.click(values.click)
                     await tab.waitForTimeout(250)
                 }
-                const tail = values.click ? `-${values.suffix}` : ''
+                if (values.fill) {
+                    await tab.fill(values.fill, values.text)
+                    await tab.waitForTimeout(600)
+                }
+                const tail = values.click || values.fill ? `-${values.suffix}` : ''
                 const file = join(values.out, `${name}-${theme}-${size.width}${tail}.png`)
                 await tab.screenshot({ path: file })
                 console.log(file)

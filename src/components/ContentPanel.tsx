@@ -90,9 +90,14 @@ export const ContentPanel: React.FC<ContentPanelProps> = ({
                 } as React.CSSProperties
             }
         >
+            <ShellStyles />
             {hasHead ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 10px 0 14px', minHeight: 36, boxSizing: 'border-box', flex: 'none' }}>
-                    <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+                // The head is its own width container: under 480px of panel
+                // width the actions drop below the title (SHELL_CSS), so a
+                // long title is never squeezed to nothing by its buttons.
+                <div className="tux-panel-head" style={{ flex: 'none' }}>
+                <div className="tux-panel-row" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 10px 0 14px', minHeight: 36, boxSizing: 'border-box' }}>
+                    <div className="tux-panel-title" style={{ flex: '1 1 auto', minWidth: 0 }}>
                         {title !== undefined ? (
                             <Heading id={id} style={{ margin: 0, fontSize: 13, fontWeight: 600, color: studio.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {title}
@@ -100,7 +105,8 @@ export const ContentPanel: React.FC<ContentPanelProps> = ({
                         ) : null}
                         {subtitle !== undefined ? <div style={{ fontSize: 12, color: studio.textFaint, marginTop: 2 }}>{subtitle}</div> : null}
                     </div>
-                    {actions !== undefined ? <div style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 'none' }}>{actions}</div> : null}
+                    {actions !== undefined ? <div className="tux-panel-actions" style={{ display: 'flex', alignItems: 'center', gap: 4, flex: 'none', flexWrap: 'wrap' }}>{actions}</div> : null}
+                </div>
                 </div>
             ) : null}
             {toolbar !== undefined ? <div style={{ padding: '10px 14px 0', flex: 'none' }}>{toolbar}</div> : null}

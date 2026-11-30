@@ -203,8 +203,17 @@ export interface WindowProps {
     /** Extra title-bar buttons, before minimize. */
     actions?: React.ReactNode;
     children?: React.ReactNode;
-    /** Where it opens, in px within the manager. */
-    defaultRect?: Partial<WindowRect>;
+    /**
+     * Where it opens, within the manager: x and y in px from the anchored
+     * corner, width and height in px or as a share of the manager ('40%').
+     */
+    defaultRect?: Partial<OpeningRect>;
+    /**
+     * Which side x counts from: 'start' (the left, the default) or 'end'
+     * (the right), so a window opens against the right edge of the content
+     * without the app measuring the page. y always counts from the top.
+     */
+    defaultAnchor?: 'start' | 'end';
     /** Controlled position and size; update it from onRectChange. */
     rect?: WindowRect;
     onRectChange?: (rect: WindowRect) => void;
@@ -240,6 +249,39 @@ export function clampRect(r: WindowRect, bounds: { width: number; height: number
     const x = Math.min(Math.max(r.x, KEEP_VISIBLE - width), bounds.width - KEEP_VISIBLE);
     const y = Math.min(Math.max(r.y, 0), Math.max(0, bounds.height - TITLE_HEIGHT));
     return { x, y, width, height };
+}
+
+/** OpeningRect is a defaultRect: sizes may be a share of the manager ('40%'). */
+export interface OpeningRect {
+    x: number;
+    y: number;
+    width: number | string;
+    height: number | string;
+}
+
+const OPEN_DEFAULT = { x: 24, y: 24, width: 420, height: 300 };
+
+// share resolves a size given as '40%' against the manager; a number is px.
+// Without a measured manager a share falls back to the default size.
+function share(v: number | string, total: number | undefined, fallback: number): number {
+    if (typeof v === 'number') return v;
+    const m = /^(\d+(\.\d+)?)%$/.exec(v.trim());
+    if (!m || !total) return fallback;
+    return Math.round((Number(m[1]) / 100) * total);
+}
+
+/**
+ * openingRect is where a window asked to open, in px from the manager's
+ * top-left: shares resolved, and x counted from the right when anchored at
+ * the end.
+ */
+export function openingRect(spec: Partial<OpeningRect> | undefined, bounds: { width: number; height: number } | null, anchor: 'start' | 'end' = 'start'): WindowRect {
+    const width = share(spec?.width ?? OPEN_DEFAULT.width, bounds?.width, OPEN_DEFAULT.width);
+    const height = share(spec?.height ?? OPEN_DEFAULT.height, bounds?.height, OPEN_DEFAULT.height);
+    const inset = spec?.x ?? OPEN_DEFAULT.x;
+    const y = spec?.y ?? OPEN_DEFAULT.y;
+    if (anchor !== 'end' || !bounds) return { x: inset, y, width, height };
+    return { x: bounds.width - width - inset, y, width, height };
 }
 
 /**
@@ -280,6 +322,7 @@ export const Window: React.FC<WindowProps> = ({
     actions,
     children,
     defaultRect,
+    defaultAnchor = 'start',
     rect,
     onRectChange,
     minWidth = 240,
@@ -300,9 +343,9 @@ export const Window: React.FC<WindowProps> = ({
     const text = titleText ?? (typeof title === 'string' ? title : id);
 
     // Where the window asked to open; kept so it can re-fit from it until the user places it.
-    const opening = useRef<WindowRect>({ x: 24, y: 24, width: 420, height: 300, ...defaultRect });
+    const opening = useRef({ spec: defaultRect, anchor: defaultAnchor });
     const placed = useRef(false);
-    const [ownRect, setOwnRect] = useState<WindowRect>(opening.current);
+    const [ownRect, setOwnRect] = useState<WindowRect>(() => openingRect(defaultRect, manager?.size ?? null, defaultAnchor));
     const current = rect ?? ownRect;
     const [maximized, setMaximized] = useState(defaultMaximized);
     // Outside a manager there is no dock: minimizing folds the window to its title bar.
@@ -321,9 +364,9 @@ export const Window: React.FC<WindowProps> = ({
     // that a smaller manager only keeps its title bar in reach. A host's
     // controlled rect is left to the host.
     const layerSize = manager?.size ?? null;
-    useEffect(() => {
+    useIsoLayoutEffect(() => {
         if (rect !== undefined || !layerSize) return;
-        if (!placed.current) return setOwnRect(fitRect(opening.current, layerSize, minWidth, minHeight));
+        if (!placed.current) return setOwnRect(fitRect(openingRect(opening.current.spec, layerSize, opening.current.anchor), layerSize, minWidth, minHeight));
         setOwnRect((r) => clampRect(r, layerSize, minWidth, minHeight));
     }, [rect, layerSize, minWidth, minHeight]);
 

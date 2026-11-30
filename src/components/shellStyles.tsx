@@ -16,6 +16,9 @@ export const SHELL_CSS = `
 .tux-grid > .tux-span{grid-column:span var(--tux-span,12)}
 .tux-grid > .tux-row-span{grid-row:span var(--tux-row-span,1)}
 @container tuxgrid (max-width:720px){.tux-grid > .tux-span{grid-column:1 / -1}.tux-grid > .tux-row-span{grid-row:auto}}
+.tux-panel-head{container-type:inline-size;container-name:tuxpanelhead}
+@container tuxpanelhead (max-width:480px){.tux-panel-row{flex-direction:column;align-items:stretch!important;gap:8px!important}.tux-panel-actions{justify-content:flex-start}}
+.tux-tile:hover{background:var(--studio-card,#1a1714)!important}
 .tux-topnav{scrollbar-width:none}
 .tux-topnav::-webkit-scrollbar{display:none}
 @keyframes tux-pulse{0%,100%{opacity:1}50%{opacity:.45}}

@@ -15,6 +15,12 @@ import { StatusBar } from '../../src/components/StatusBar';
 import { ContentPanel, PanelGrid } from '../../src/components/ContentPanel';
 import { Window, WindowManager } from '../../src/components/Window';
 import { ThemeSwitch } from '../../src/components/ThemeSwitch';
+import { StatTile } from '../../src/components/StatTile';
+import { StatusDot } from '../../src/components/StatusDot';
+import { CommandSearch } from '../../src/components/CommandSearch';
+import type { CommandItem, CommandSource } from '../../src/components/CommandSearch';
+import { TerminalButton } from '../../src/components/TerminalButton';
+import { TerminalDialog } from '../../src/components/TerminalDialog';
 
 const params = typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search);
 const initialTheme = params.get('theme') ?? 'graphite';
@@ -53,19 +59,8 @@ const GROUPS = [
 ];
 
 // A state as the style guide draws one: dot plus word, never colour alone.
-const State: React.FC<{ tone: 'success' | 'warning' | 'danger' | 'info'; children: React.ReactNode }> = ({ tone, children }) => (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: studio.textMuted }}>
-        <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: radius('50%'), background: studio[tone] }} />
-        {children}
-    </span>
-);
-
-const Stat: React.FC<{ label: string; value: string; note: React.ReactNode }> = ({ label, value, note }) => (
-    <ContentPanel span={3} padding="10px 14px 14px">
-        <div style={{ fontSize: 11, color: studio.textQuiet, textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</div>
-        <div style={{ fontSize: 24, fontWeight: 600, fontFamily: studio.mono, marginTop: 6 }}>{value}</div>
-        <div style={{ marginTop: 6 }}>{note}</div>
-    </ContentPanel>
+const State: React.FC<{ tone: 'success' | 'warning' | 'danger' | 'info'; children: string }> = ({ tone, children }) => (
+    <StatusDot color={studio[tone]} label={children} labelTone="text" size={7} />
 );
 
 const TIERS = [
@@ -127,6 +122,18 @@ const Table: React.FC = () => (
     </table>
 );
 
+const PAGES: CommandItem[] = GROUPS.flatMap((g) => g.items.map((i) => ({ id: i.id, label: i.label, group: 'Pages' })));
+
+// A sample async source, as an app would search its API.
+const TENANTS: CommandSource = {
+    id: 'tenants',
+    label: 'Tenants',
+    search: (q) =>
+        new Promise((resolve) =>
+            setTimeout(() => resolve(['example-org', 'sample-lab', 'demo-team'].filter((t) => t.includes(q.toLowerCase())).map((t) => ({ id: t, label: t, hint: 'tenant' }))), 120),
+        ),
+};
+
 const LOG = ['12:04:11 group g-2 began draining', '12:04:13 member m-5 caught up (lag 0)', '12:04:20 index orders.by_customer rebuilt', '12:05:02 member m-7 unreachable', '12:05:09 failover g-3: m-8 is primary'];
 
 const IconButton: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
@@ -139,12 +146,18 @@ const Shell: React.FC = () => {
     const [section, setSection] = useState('overview');
     const [top, setTop] = useState('console');
     const [logOpen, setLogOpen] = useState(true);
+    const [org, setOrg] = useState('example-org');
+    const [renaming, setRenaming] = useState(false);
     return (
         <AppShell
             height="100vh"
             top={
                 <TopMenu
                     brand={{ mark: 'Q', name: 'Console' }}
+                    organization={org}
+                    organizations={[{ id: 'example-org', label: 'Example Org', hint: 'Owner' }, { id: 'sample-lab', label: 'Sample Lab', hint: 'Member' }]}
+                    onOrganization={setOrg}
+                    organizationAction={{ label: 'New organization', onClick: () => {} }}
                     items={[
                         { id: 'console', label: 'Console' },
                         { id: 'query', label: 'Query' },
@@ -162,7 +175,7 @@ const Shell: React.FC = () => {
                     }
                 />
             }
-            side={<SideMenu groups={GROUPS} current={section} onSelect={(id) => setSection(id)} />}
+            side={<SideMenu groups={GROUPS} current={section} onSelect={(id) => setSection(id)} header={<CommandSearch items={PAGES} sources={[TENANTS]} onSelect={(item) => setSection(item.id)} placeholder="Search" />} />}
             status={
                 <StatusBar
                     connection={{ state: 'connected', label: 'Connected · 3 nodes' }}
@@ -170,17 +183,17 @@ const Shell: React.FC = () => {
                     user="ada"
                     segments={[{ id: 'latency', label: 'p99', value: '4.1 ms', optional: true }]}
                     theme={<ThemeSwitch variant="label" placement="above" />}
-                    version="v0.16.0"
+                    version="v0.17.0"
                 />
             }
         >
             <WindowManager>
                 <div className="tux-scroll" style={{ height: '100%', overflow: 'auto' }}>
                     <PanelGrid>
-                        <Stat label="Namespaces" value="42" note={<State tone="success">All replicated</State>} />
-                        <Stat label="Writes / s" value="1,284" note={<span style={{ fontSize: 12, color: studio.textFaint }}>+6% on the hour</span>} />
-                        <Stat label="Nodes" value="3 / 3" note={<State tone="info">One draining</State>} />
-                        <Stat label="Alerts" value="1" note={<State tone="danger">Member unreachable</State>} />
+                        <StatTile label="Namespaces" value="42" note={<State tone="success">All replicated</State>} onClick={() => setSection('namespaces')} />
+                        <StatTile label="Writes / s" value="1,284" delta={{ value: '+6%', direction: 'up', tone: 'success', period: 'on the hour' }} />
+                        <StatTile label="Nodes" value="3" unit="/ 3" note={<State tone="info">One draining</State>} />
+                        <StatTile label="Alerts" value="1" delta={{ value: '+1', direction: 'up', tone: 'danger', period: 'since 12:00' }} />
                         <ContentPanel
                             span={8}
                             title="Namespaces"
@@ -201,14 +214,27 @@ const Shell: React.FC = () => {
                         <ContentPanel span={4} title="Storage by tier" actions={<IconButton label="Details"><Gauge size={15} /></IconButton>}>
                             <StorageBar />
                         </ContentPanel>
+                        <ContentPanel
+                            span={4}
+                            title="Namespace orders"
+                            subtitle="A narrow panel: its actions sit under the title"
+                            actions={
+                                <>
+                                    <TerminalButton size="small" onClick={() => setRenaming(true)}>Rename</TerminalButton>
+                                    <TerminalButton size="small" variant="secondary">Snapshot</TerminalButton>
+                                </>
+                            }
+                        >
+                            <span style={{ fontSize: 12, color: studio.textFaint }}>4.2 GiB in group g-1, three replicas.</span>
+                        </ContentPanel>
                     </PanelGrid>
                 </div>
                 {logOpen ? (
-                    <Window id="log" title="Event tail" icon={<ScrollText size={14} />} defaultRect={{ x: 24, y: 440, width: 520, height: 200 }} onClose={() => setLogOpen(false)} padding="8px 12px">
+                    <Window id="log" title="Event tail" icon={<ScrollText size={14} />} defaultRect={{ x: 24, y: 550, width: 520, height: 200 }} onClose={() => setLogOpen(false)} padding="8px 12px">
                         <pre style={{ margin: 0, fontFamily: studio.mono, fontSize: 12, lineHeight: 1.6, color: studio.textMuted, whiteSpace: 'pre-wrap' }}>{LOG.join('\n')}</pre>
                     </Window>
                 ) : null}
-                <Window id="inspector" title="Inspector · orders" defaultRect={{ x: 580, y: 470, width: 300, height: 170 }} padding="10px 12px">
+                <Window id="inspector" title="Inspector · orders" defaultAnchor="end" defaultRect={{ x: 16, y: 570, width: 300, height: 170 }} padding="10px 12px">
                     <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '4px 12px', fontSize: 12 }}>
                         <dt style={{ color: studio.textQuiet }}>group</dt><dd style={{ margin: 0, fontFamily: studio.mono }}>g-1</dd>
                         <dt style={{ color: studio.textQuiet }}>primary</dt><dd style={{ margin: 0, fontFamily: studio.mono }}>m-1</dd>
@@ -216,6 +242,9 @@ const Shell: React.FC = () => {
                     </dl>
                 </Window>
             </WindowManager>
+            <TerminalDialog isOpen={renaming} onClose={() => setRenaming(false)} title="Rename namespace" width="30rem">
+                <p style={{ margin: 0, fontSize: 13 }}>The dialog is 30rem wide, as asked.</p>
+            </TerminalDialog>
         </AppShell>
     );
 };

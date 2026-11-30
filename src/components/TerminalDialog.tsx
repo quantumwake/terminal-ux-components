@@ -8,7 +8,31 @@ export interface TerminalDialogProps {
     onClose: () => void;
     title?: React.ReactNode;
     children?: React.ReactNode;
+    /**
+     * The panel's width: Tailwind classes ('w-full max-w-2xl'), or a CSS
+     * length ('30rem', '640px', '60vw'). A length is applied inline and
+     * capped at the viewport, so it works whatever the host's Tailwind
+     * generated. Default: 28rem, full width on a phone.
+     */
     width?: string;
+}
+
+const DEFAULT_WIDTH = 'w-full max-w-md';
+
+// isCssLength is whether a width is a length ('30rem', '640px', 'min(90vw, 40rem)')
+// rather than Tailwind classes. Before this, a length was put in className,
+// matched no class, and the panel grew to its content.
+export function isCssLength(width: string): boolean {
+    return /^(\d+(\.\d+)?(px|rem|em|vw|ch|%)|(min|max|clamp|calc)\(.*\))$/.test(width.trim());
+}
+
+// panelSizing is the panel's width as classes and inline style. The default
+// is written both ways, so it holds even when the host's Tailwind did not
+// generate the classes.
+function panelSizing(width: string): { className: string; style: React.CSSProperties } {
+    if (width === DEFAULT_WIDTH) return { className: width, style: { width: '100%', maxWidth: '28rem' } };
+    if (!isCssLength(width)) return { className: width, style: {} };
+    return { className: '', style: { width: width.trim(), maxWidth: '100%' } };
 }
 
 export const TerminalDialog: React.FC<TerminalDialogProps> = ({
@@ -16,10 +40,11 @@ export const TerminalDialog: React.FC<TerminalDialogProps> = ({
     onClose,
     title,
     children,
-    width = 'w-full max-w-md',
+    width = DEFAULT_WIDTH,
 }) => {
     // Theme is accessed for consistency with other terminal components.
     useTheme();
+    const sizing = panelSizing(width);
 
     return (
         <HeadlessDialog open={!!isOpen} onClose={onClose} className="relative z-50">
@@ -28,8 +53,8 @@ export const TerminalDialog: React.FC<TerminalDialogProps> = ({
 
             {/* Dialog container */}
             <div className="fixed inset-0 flex items-center justify-center p-4">
-                <HeadlessDialogPanel className={`
-                    ${width}
+                <HeadlessDialogPanel style={sizing.style} className={`
+                    ${sizing.className}
                     bg-midnight-surface
                     border border-midnight-border
                     rounded-lg

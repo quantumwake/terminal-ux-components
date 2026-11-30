@@ -7,11 +7,15 @@ export interface StatusDotProps {
     color?: string;
     label?: string;
     size?: number;
+    // 'color' (the default, as board 8 draws it) writes the label in the
+    // dot's colour; 'text' keeps it in the text colour, as the style guide
+    // asks everywhere else: the dot carries the state, the word stays text.
+    labelTone?: 'color' | 'text';
 }
 
 // StatusDot is a state as board 8 draws it: a dot, and the state's name in
 // the same colour.
-export const StatusDot: React.FC<StatusDotProps> = ({ color, label, size = 8 }) => (
+export const StatusDot: React.FC<StatusDotProps> = ({ color, label, size = 8, labelTone = 'color' }) => (
     <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: studio.font, fontSize: 13 }}>
         <span
             aria-hidden="true"
@@ -23,7 +27,7 @@ export const StatusDot: React.FC<StatusDotProps> = ({ color, label, size = 8 }) 
                 ...(color ? { background: color } : { borderWidth: '1px', borderStyle: 'dashed', borderColor: studio.textQuiet }),
             }}
         />
-        {label !== undefined && <span style={{ color: color ?? studio.textFaint }}>{label}</span>}
+        {label !== undefined && <span style={{ color: labelTone === 'text' ? studio.textMuted : color ?? studio.textFaint }}>{label}</span>}
     </span>
 );
 

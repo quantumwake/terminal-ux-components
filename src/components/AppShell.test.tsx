@@ -7,6 +7,7 @@ import { SideMenu } from './SideMenu';
 import type { SideMenuGroup } from './SideMenu';
 import { StatusBar } from './StatusBar';
 import { ContentPanel, PanelGrid } from './ContentPanel';
+import { SHELL_CSS } from './shellStyles';
 
 const GROUPS: SideMenuGroup[] = [
     { id: 'main', items: [{ id: 'home', label: 'Home', icon: <i>h</i> }, { id: 'data', label: 'Data', badge: 4 }] },
@@ -94,6 +95,38 @@ describe('TopMenu', () => {
     });
 });
 
+describe('TopMenu organization switcher', () => {
+    const ORGS = [{ id: 'o1', label: 'Example Org', hint: 'Owner' }, { id: 'o2', label: 'Second Org' }];
+
+    it('shows the current organization, lists the others, and reports a change', () => {
+        const onOrganization = vi.fn();
+        render(<TopMenu brand={{ name: 'Console' }} organization="o1" organizations={ORGS} onOrganization={onOrganization} />);
+        const chip = screen.getByRole('button', { name: 'Organization: Example Org' });
+        fireEvent.click(chip);
+        const items = screen.getAllByRole('menuitemradio');
+        expect(items).toHaveLength(2);
+        expect(items[0]).toHaveAttribute('aria-checked', 'true');
+        expect(items[0]).toHaveFocus();
+        fireEvent.keyDown(document, { key: 'ArrowDown' });
+        expect(items[1]).toHaveFocus();
+        fireEvent.click(items[1]);
+        expect(onOrganization).toHaveBeenCalledWith('o2');
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(chip).toHaveFocus();
+    });
+
+    it('takes plain names, offers a footer action, and closes on Escape', () => {
+        const onClick = vi.fn();
+        render(<TopMenu organization="alpha" organizations={['alpha', 'beta']} organizationAction={{ label: 'New organization', onClick }} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Organization: alpha' }));
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(screen.queryByRole('menu')).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Organization: alpha' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'New organization' }));
+        expect(onClick).toHaveBeenCalled();
+    });
+});
+
 describe('SideMenu', () => {
     it('marks the active item, skips disabled ones, and moves with the arrow keys', () => {
         const onSelect = vi.fn();
@@ -156,6 +189,14 @@ describe('ContentPanel and PanelGrid', () => {
         expect(region).toHaveTextContent('3 of 3');
         expect(region.style.getPropertyValue('--tux-span')).toBe('8');
         expect(region.parentElement).toHaveClass('tux-grid');
+    });
+
+    it('puts its head in a width container, so narrow panels drop the actions under the title', () => {
+        render(<ContentPanel title="Nodes" actions={<button type="button">Refresh</button>}>rows</ContentPanel>);
+        const actions = screen.getByRole('button', { name: 'Refresh' }).parentElement!;
+        expect(actions).toHaveClass('tux-panel-actions');
+        expect(actions.closest('.tux-panel-row')?.parentElement).toHaveClass('tux-panel-head');
+        expect(SHELL_CSS).toContain('@container tuxpanelhead (max-width:480px){.tux-panel-row{flex-direction:column');
     });
 
     it('clamps a span to the twelve columns', () => {

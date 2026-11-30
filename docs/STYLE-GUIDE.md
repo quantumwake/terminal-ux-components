@@ -264,7 +264,7 @@ timestamps, code, logs, the brand mark). Hosts load them (Google Fonts or
 
 | Step | Size / weight | Use |
 |---|---|---|
-| Display | 24 / 600 mono | A stat tile's number |
+| Display | 24 / 600 mono | A StatTile's number |
 | Title | 15 / 600 | A page title, the product name |
 | Heading | 13 / 600 | A panel's title |
 | Body | 13 / 400 | Menu items, table cells, most text |
@@ -388,8 +388,10 @@ chart series, never decoration. Disabled is 50% opacity and no pointer.
   width it is a drawer over the content, closed by Escape, the scrim, or a
   choice.
 - **Content**: `ground`. Pages are a PanelGrid (12 columns; every panel
-  full width below 720px of grid width) of ContentPanels.
-- **Windows**: float in a WindowManager over the content; clamped so a
+  full width below 720px of grid width) of StatTiles and ContentPanels. A
+  ContentPanel narrower than 480px puts its actions under its title.
+- **Windows**: float in a WindowManager over the content, opened against
+  either edge of it (`defaultAnchor`), sized in px or as a share; clamped so a
   title bar is always reachable; minimized to a dock at the bottom-left;
   maximized to fill the content; keyboard Escape / Alt+Arrow /
   Alt+Shift+Arrow.
@@ -406,16 +408,29 @@ phone when it is that narrow.
 | Component | Props (summary) |
 |---|---|
 | `AppShell` | `top`, `side`, `status`, `children`; `sideCollapsed` / `defaultSideCollapsed` / `onSideCollapsedChange`; `sideWidth` (232), `sideCollapsedWidth` (56), `narrowAt` (760), `height` ('100%'), `contentLabel`, `contentPadding`. `useAppShell()` → `{ sideCollapsed, setSideCollapsed, narrow, drawerOpen, setDrawerOpen, toggleSide, hasSide }` |
-| `TopMenu` | `brand { mark, name, href }`, `lead`, `items [{ id, label, icon, href, disabled }]`, `current`, `onNavigate(id, event)`, `trailing`, `menuButton`, `compact`, `label` |
+| `TopMenu` | `brand { mark, name, href }`, `organization`, `organizations` (names or `{ id, label, hint }`), `onOrganization(id)`, `organizationAction { label, onClick }`, `lead`, `items [{ id, label, icon, href, disabled }]`, `current`, `onNavigate(id, event)`, `trailing`, `menuButton`, `compact`, `label` |
+| `CommandSearch` | `items [{ id, label, hint, icon, group, keywords, href, onSelect }]` (filtered here), `sources [{ id, label, search(query, signal), minQuery }]` (async, each its own section), `onSelect(item)`, `placeholder`, `label`, `debounceMs` (150), `maxPerSection` (8), `shortcut` ('/'), `emptyText`. A combobox: arrows move, Enter chooses, Escape closes then clears. Made for `SideMenu`'s `header` |
 | `SideMenu` | `groups [{ id, label, items [{ id, label, icon, href, badge, disabled }], collapsible, defaultCollapsed }]`, `current`, `onSelect(id, item, event)`, `collapsed`, `header`, `footer`, `collapseToggle`, `label` |
 | `StatusBar` | `connection { state: connected\|connecting\|disconnected\|error, label, title, onClick }`, `org`, `user`, `theme`, `version`, `segments [{ id, label, value, tone, icon, title, onClick, align, optional }]`, `label` |
-| `ContentPanel` | `title`, `subtitle`, `actions`, `toolbar`, `footer`, `tone` ('panel'\|'card'), `outlined`, `padding` (14), `span` (1–12), `rowSpan`, `height`, `level` (2–4) |
+| `ContentPanel` | `title`, `subtitle`, `actions`, `toolbar`, `footer`, `tone` ('panel'\|'card'), `outlined`, `padding` (14), `span` (1–12), `rowSpan`, `height`, `level` (2–4). Under 480px of panel width the actions move below the title and subtitle |
+| `StatTile` | `label`, `value` (24/600 mono), `unit`, `delta { value, direction: up\|down\|flat, tone: neutral\|success\|warning\|danger, period }`, `note`, `onClick` (the tile becomes one button), `span` (3), `title` |
 | `PanelGrid` | `gap` (12), `padding` (12), `rowHeight` |
 | `WindowManager` | `dock` (true), `baseZ` (10). `useWindowManager()` → `{ order, active, focus, minimize, restore }` |
-| `Window` | `id`, `title`, `titleText`, `icon`, `actions`, `defaultRect` / `rect` + `onRectChange`, `minWidth` (240), `minHeight` (140), `movable`, `resizable`, `minimizable`, `maximizable`, `defaultMaximized`, `onMaximizedChange`, `onClose`, `closeOnEscape` (true), `padding` |
+| `Window` | `id`, `title`, `titleText`, `icon`, `actions`, `defaultRect` (x, y in px; width, height in px or a share like '40%' of the content) / `rect` + `onRectChange`, `defaultAnchor` ('start'\|'end': x counts from the content's left or right edge), `minWidth` (240), `minHeight` (140), `movable`, `resizable`, `minimizable`, `maximizable`, `defaultMaximized`, `onMaximizedChange`, `onClose`, `closeOnEscape` (true), `padding` |
 | `ThemeSwitch` | `variant` ('swatch'\|'label'), `placement` ('below'\|'above'), `align` ('start'\|'end'), `onChange(id)`, `menuFooter`, `label`, `options` (when used without the provider) |
 | `ThemeScope` | `themeId`, `paint` (true) |
 | `ThemeProvider` | existing `theme`, plus `choice` (true or `{ themes, themeId, defaultThemeId, onChange, storageKey, allowSystem, target }`) and `themeStyles` |
+
+Changes to existing components (0.17.0):
+
+- `TerminalButton` primary fills with `accent` and writes in `ink`, in
+  every theme (it was the info blue with white text). A host that sets its
+  own `theme.button.primary` keeps its classes.
+- `StatusDot` takes `labelTone="text"`, keeping the label in a text colour
+  while the dot carries the state, as "States" asks.
+- `TerminalDialog`'s `width` takes a CSS length ('30rem', '640px',
+  'min(90vw, 40rem)') as well as Tailwind classes; a length was silently
+  dropped before and the panel grew to its content.
 
 Built on what was here: AppHeader stays the pixel-checked Studio header
 and TopMenu is its general form with slots; TerminalSidebar stays the
@@ -445,5 +460,7 @@ node scripts/story-shots.mjs --story examples/shell/story.tsx --out /tmp/shots
 
 shoots the full shell in every theme at 1440×900 and 400×860
 (`--click 'button[aria-label="Open menu"]' --suffix drawer` for the
-drawer). Examples hold sample data only: no product addresses, accounts or
+drawer, `--fill 'input[role=combobox]' --text e --suffix search` for the
+search, `--tailwind` to draw the Terminal* components through Tailwind
+mapped to the `--m-*` variables). Examples hold sample data only: no product addresses, accounts or
 keys.

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { Window, WindowManager, clampRect, fitRect, resizeRect } from './Window';
+import { Window, WindowManager, clampRect, fitRect, openingRect, resizeRect } from './Window';
 
 const z = (name: string) => Number(screen.getByRole('dialog', { name }).style.zIndex);
 
@@ -111,5 +111,28 @@ describe('window geometry', () => {
     it('fits an opening window wholly inside a smaller manager', () => {
         expect(fitRect({ x: 900, y: 450, width: 520, height: 200 }, { width: 400, height: 600 }, 240, 140)).toEqual({ x: 0, y: 400, width: 400, height: 200 });
         expect(fitRect(r, null, 240, 140)).toEqual(r);
+    });
+});
+
+describe('Window defaultAnchor', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it('counts x from the right with anchor end, and resolves shares of the manager', () => {
+        const bounds = { width: 1000, height: 600 };
+        expect(openingRect({ x: 16, y: 80, width: 320, height: 200 }, bounds, 'end')).toEqual({ x: 664, y: 80, width: 320, height: 200 });
+        expect(openingRect({ width: '40%', height: '50%' }, bounds, 'start')).toEqual({ x: 24, y: 24, width: 400, height: 300 });
+        expect(openingRect({ width: '40%' }, null, 'end')).toEqual({ x: 24, y: 24, width: 420, height: 300 });
+    });
+
+    it('opens against the right edge of the content, measured, not the page', () => {
+        // The manager's layer measures 900 x 500 (jsdom has no layout).
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(900);
+        vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500);
+        render(
+            <WindowManager>
+                <Window id="a" title="Alpha" defaultAnchor="end" defaultRect={{ x: 12, y: 60, width: '30%', height: 200 }}>a</Window>
+            </WindowManager>,
+        );
+        expect(screen.getByRole('dialog', { name: 'Alpha' })).toHaveStyle({ left: '618px', top: '60px', width: '270px', height: '200px' });
     });
 });

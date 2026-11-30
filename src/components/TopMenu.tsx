@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { studio, radius } from '../theme/studio';
 import { useAppShell } from './AppShell';
 import { ShellIcon } from './shellIcons';
@@ -26,10 +26,24 @@ export interface TopMenuItem {
     disabled?: boolean;
 }
 
+export interface TopMenuOrganization {
+    id: string;
+    label: string;
+    /** A second line in the menu: the role, the plan. */
+    hint?: string;
+}
+
 export interface TopMenuProps {
     /** The product: a mark (one or two letters, or an icon) and its name. */
     brand?: { mark?: React.ReactNode; name: React.ReactNode; href?: string };
-    /** After the brand: an organization chip, a desktop switcher. */
+    /** The organization in use (an id from `organizations`, or a name). Shows the switcher chip after the brand. */
+    organization?: string;
+    /** What the chip's menu offers: names, or { id, label, hint }. Default: just the current one. */
+    organizations?: Array<string | TopMenuOrganization>;
+    onOrganization?: (id: string) => void;
+    /** An action under the list ('New organization', 'Manage'). */
+    organizationAction?: { label: string; onClick: () => void };
+    /** After the brand (and the organization chip): a desktop switcher, a breadcrumb. */
     lead?: React.ReactNode;
     items?: TopMenuItem[];
     /** The id of the section on screen. */
@@ -45,7 +59,21 @@ export interface TopMenuProps {
     label?: string;
 }
 
-export const TopMenu: React.FC<TopMenuProps> = ({ brand, lead, items = [], current, onNavigate, trailing, menuButton, compact = false, label = 'Sections' }) => {
+export const TopMenu: React.FC<TopMenuProps> = ({
+    brand,
+    organization,
+    organizations,
+    onOrganization,
+    organizationAction,
+    lead,
+    items = [],
+    current,
+    onNavigate,
+    trailing,
+    menuButton,
+    compact = false,
+    label = 'Sections',
+}) => {
     const shell = useAppShell();
     const narrow = shell?.narrow ?? false;
     const showMenuButton = menuButton ?? Boolean(shell?.hasSide);
@@ -81,6 +109,9 @@ export const TopMenu: React.FC<TopMenuProps> = ({ brand, lead, items = [], curre
                 </button>
             ) : null}
             {brand ? <Brand brand={brand} narrow={narrow} /> : null}
+            {organization !== undefined ? (
+                <OrgSwitcher current={organization} choices={organizations} onChoose={onOrganization} action={organizationAction} narrow={narrow} />
+            ) : null}
             {lead ? <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>{lead}</div> : null}
             {items.length > 0 ? (
                 <nav aria-label={label} className="tux-topnav" style={{ display: 'flex', gap: 2, minWidth: 0, flex: '0 1 auto', overflowX: 'auto' }}>
@@ -196,6 +227,131 @@ const NavLink: React.FC<{ item: TopMenuItem; current: boolean; onNavigate?: TopM
         <button type="button" className="tux-item tux-focus" aria-current={current ? 'page' : undefined} disabled={item.disabled} onClick={onClick} style={style}>
             {content}
         </button>
+    );
+};
+
+const asOrganization = (o: string | TopMenuOrganization): TopMenuOrganization => (typeof o === 'string' ? { id: o, label: o } : o);
+
+// OrgSwitcher is the organization chip and its menu: AppHeader's chip, for
+// any console. Keyboard as every menu here: opens on the ticked item,
+// Up/Down/Home/End move, Enter chooses, Escape and Tab close back on the chip.
+const OrgSwitcher: React.FC<{
+    current: string;
+    choices?: Array<string | TopMenuOrganization>;
+    onChoose?: (id: string) => void;
+    action?: TopMenuProps['organizationAction'];
+    narrow: boolean;
+}> = ({ current, choices, onChoose, action, narrow }) => {
+    const [open, setOpen] = useState(false);
+    const chip = useRef<HTMLButtonElement>(null);
+    const menu = useRef<HTMLDivElement>(null);
+    const list = choices && choices.length > 0 ? choices.map(asOrganization) : [{ id: current, label: current }];
+    const shown = list.find((o) => o.id === current) ?? { id: current, label: current };
+
+    const close = (focusChip: boolean) => {
+        setOpen(false);
+        if (focusChip) chip.current?.focus();
+    };
+
+    useEffect(() => {
+        if (!open) return;
+        const items = () => Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"],[role="menuitem"]') ?? []);
+        (items().find((el) => el.getAttribute('aria-checked') === 'true') ?? items()[0])?.focus();
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' || event.key === 'Tab') return close(true);
+            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+            event.preventDefault();
+            const all = items();
+            if (event.key === 'Home') return all[0]?.focus();
+            if (event.key === 'End') return all[all.length - 1]?.focus();
+            const at = all.indexOf(document.activeElement as HTMLElement);
+            const step = event.key === 'ArrowDown' ? 1 : -1;
+            all[(at + step + all.length) % all.length]?.focus();
+        };
+        const onPointer = (event: MouseEvent) => {
+            const target = event.target as Node;
+            if (menu.current?.contains(target) || chip.current?.contains(target)) return;
+            setOpen(false);
+        };
+        document.addEventListener('keydown', onKey);
+        document.addEventListener('mousedown', onPointer);
+        return () => {
+            document.removeEventListener('keydown', onKey);
+            document.removeEventListener('mousedown', onPointer);
+        };
+    }, [open]);
+
+    const row: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '6px 8px', border: 0, borderRadius: radius(6), background: 'transparent', color: studio.text, font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer' };
+
+    return (
+        <span style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}>
+            <button
+                ref={chip}
+                type="button"
+                className="tux-icon-btn tux-focus"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                aria-label={`Organization: ${shown.label}`}
+                onClick={() => setOpen((o) => !o)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: narrow ? 120 : 220, height: 30, padding: '0 10px', border: 0, borderRadius: radius(6), background: studio.track, color: studio.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
+            >
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shown.label}</span>
+                <span style={{ display: 'inline-flex', color: studio.textFaint, flex: 'none' }}>
+                    <ShellIcon name="chevronDown" size={12} />
+                </span>
+            </button>
+            {open ? (
+                <div
+                    ref={menu}
+                    role="menu"
+                    aria-label="Organizations"
+                    style={{ position: 'absolute', top: 'calc(100% + 6px)', left: 0, zIndex: 40, display: 'flex', flexDirection: 'column', minWidth: 220, maxWidth: 300, maxHeight: 'min(60vh, 420px)', overflowY: 'auto', padding: 6, borderRadius: radius(8), background: studio.card, border: `1px solid ${studio.line}`, boxShadow: '0 8px 24px rgba(0,0,0,0.35)', fontFamily: studio.font, boxSizing: 'border-box' }}
+                >
+                    {list.map((o) => {
+                        const on = o.id === shown.id;
+                        return (
+                            <button
+                                key={o.id}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={on}
+                                tabIndex={-1}
+                                className="tux-item tux-focus"
+                                onClick={() => {
+                                    close(true);
+                                    if (!on) onChoose?.(o.id);
+                                }}
+                                style={{ ...row, background: on ? studio.selected : 'transparent' }}
+                            >
+                                <span style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{o.label}</span>
+                                    {o.hint ? <span style={{ fontSize: 11, color: studio.textFaint }}>{o.hint}</span> : null}
+                                </span>
+                                {on ? <ShellIcon name="check" size={14} /> : null}
+                            </button>
+                        );
+                    })}
+                    {action ? (
+                        <>
+                            <div aria-hidden="true" style={{ height: 1, margin: '6px 4px', background: studio.rule }} />
+                            <button
+                                type="button"
+                                role="menuitem"
+                                tabIndex={-1}
+                                className="tux-item tux-focus"
+                                onClick={() => {
+                                    close(true);
+                                    action.onClick();
+                                }}
+                                style={{ ...row, color: studio.textMuted }}
+                            >
+                                {action.label}
+                            </button>
+                        </>
+                    ) : null}
+                </div>
+            ) : null}
+        </span>
     );
 };
 
