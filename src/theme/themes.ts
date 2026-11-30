@@ -6,7 +6,7 @@
 //   - midnight: the --m-* tokens a host's Tailwind `midnight-*` colours point at,
 //               so the older Tailwind components follow the same theme
 //
-// The ids, labels and colours are the ones the statefs.ai portal already
+// The ids, labels and colours are the ones the agent studio portal already
 // stores and draws, so an app that saved 'dark' or 'light' keeps its look:
 //
 //   - graphite, dark (Oxide), light (Paper): the Studio palettes verbatim

@@ -158,7 +158,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     );
 
     const sideBox: React.CSSProperties = narrow
-        ? { position: 'absolute', top: 0, bottom: 0, left: 0, width: Math.min(sideWidth + 40, 320), maxWidth: '85%', zIndex: 30, boxShadow: '0 12px 32px rgba(0,0,0,0.45)', display: drawerOpen ? 'flex' : 'none' }
+        ? { position: 'absolute', top: 0, bottom: 0, left: 0, width: Math.min(sideWidth + 40, 320), maxWidth: '85%', zIndex: 30, boxShadow: '0 16px 40px rgba(0,0,0,0.45)', display: drawerOpen ? 'flex' : 'none' }
         : { width: collapsed ? sideCollapsedWidth : sideWidth, flex: 'none', transition: 'width 160ms ease', display: 'flex' };
 
     return (

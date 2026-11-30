@@ -21,6 +21,34 @@ Components read it via `useTheme()`. The Tailwind token contract
 (`midnight`/etc. colors + shadows) still lives in the host's Tailwind config; a
 shippable `tailwind-preset` is a planned follow-up.
 
+### Named themes and the console shell
+
+**[docs/STYLE-GUIDE.md](docs/STYLE-GUIDE.md)** is the style guide every app
+follows: principles, the ten themes and their tokens, type, spacing,
+radius, elevation, icons, states, chart colours and the layout regions.
+
+Turn the themes on with `choice`; the provider then saves the choice, sets
+`data-theme` on `<html>` and writes every theme's CSS variables
+(`--studio-*` for the Studio components, `--m-*` for Tailwind hosts that map
+`midnight-*` to them). Without `choice` nothing changes.
+
+```tsx
+<ThemeProvider choice={{ storageKey: 'myapp.theme' }}>
+  <AppShell top={<TopMenu brand={{ mark: 'Q', name: 'Console' }} trailing={<ThemeSwitch />} />}
+            side={<SideMenu groups={groups} current={page} onSelect={setPage} />}
+            status={<StatusBar connection={{ state: 'connected' }} version="v1.0.0" />}>
+    <PanelGrid><ContentPanel span={6} title="Nodes">…</ContentPanel></PanelGrid>
+  </AppShell>
+</ThemeProvider>
+```
+
+Theme ids: `graphite` (default), `dark` (Oxide), `light` (Paper), `linen`,
+`slate`, `dusk`, `tide`, `bbs`, `phosphor`, `october`, and `system` when
+`allowSystem` is set. Shell components: `AppShell`, `TopMenu`, `SideMenu`,
+`StatusBar`, `ContentPanel`, `PanelGrid`, `Window`, `WindowManager`,
+`ThemeSwitch`, `ThemeScope`. See them in every theme with
+`node scripts/story-shots.mjs --story examples/shell/story.tsx --out <dir>`.
+
 ## Peer dependencies
 
 Provided by the host app (not bundled):
@@ -41,6 +69,9 @@ Current export set (`useTheme()`-based, fully typed):
   `TerminalCheckbox`, `TerminalToggle`, `TerminalContainer`, `TerminalSection`,
   `TerminalTagField`, `TerminalInfoButton`, `TerminalDropdown`, `TerminalMeter`
 - **Layout:** `TerminalSplit`, `useFullscreen`
+- **Shell:** `AppShell`, `TopMenu`, `SideMenu`, `StatusBar`, `ContentPanel`,
+  `PanelGrid`, `Window`, `WindowManager`, `ThemeSwitch`, `ThemeScope`
+  (docs/STYLE-GUIDE.md)
 
 ### `TerminalTabViewSection`
 

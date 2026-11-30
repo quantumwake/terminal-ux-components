@@ -1,0 +1,449 @@
+# Style guide
+
+One look for every console we ship: the user console and website, the
+operator console, the agent studio, and the messaging UI. They share this
+library's tokens, themes and shell components, so a screen built in one
+app looks like it belongs in the others, and a theme chosen in one is the
+same theme in all of them.
+
+**The rule:** when an app needs a UI capability this library does not
+have, it is added here (a new prop, a new component, a version), never
+hand-rolled in the app.
+
+A worked example. An operator console needs a dashboard with a side menu,
+a status bar showing the connection, and a log tail that floats over the
+page. With this library that is:
+
+```tsx
+<ThemeProvider choice={{ storageKey: 'console.theme' }}>
+  <AppShell
+    height="100vh"
+    top={<TopMenu brand={{ mark: 'Q', name: 'Console' }} trailing={<ThemeSwitch />} />}
+    side={<SideMenu groups={groups} current={page} onSelect={setPage} />}
+    status={<StatusBar connection={{ state: 'connected' }} user="ada" version="v1.4.0" />}
+  >
+    <WindowManager>
+      <PanelGrid>
+        <ContentPanel span={8} title="Nodes">…</ContentPanel>
+        <ContentPanel span={4} title="Storage by tier">…</ContentPanel>
+      </PanelGrid>
+      <Window id="log" title="Event tail" onClose={closeLog}>…</Window>
+    </WindowManager>
+  </AppShell>
+</ThemeProvider>
+```
+
+The user picks Dusk from the theme switch; `data-theme="dusk"` lands on
+`<html>`, every `--studio-*` and `--m-*` variable changes, and every
+component (new and old) repaints. Nothing in the app names a colour.
+
+## How it fits together
+
+C0, in one picture: apps draw with the library's components; the
+components draw with CSS variables; a theme is a set of values for those
+variables.
+
+```mermaid
+flowchart LR
+  App["An app's screens"] --> Comp["Library components"]
+  Comp --> Vars["CSS variables --studio-* and --m-*"]
+  Theme["Chosen theme"] --> Vars
+```
+
+C1, the context: each app depends on the published package, and the user's
+choice lives in their browser (and, if the app wants, their account).
+
+```mermaid
+flowchart LR
+  User(("Person")) -->|picks a theme| App["Any console"]
+  App -->|npm| Lib["@quantumwake/terminal-ux-components"]
+  App -->|saves choice| Store[("localStorage, or the app's account API")]
+```
+
+C2, containers inside the library:
+
+```mermaid
+flowchart TB
+  subgraph Library
+    Tokens["theme/studio.ts: tokens and fallbacks"]
+    Themes["theme/themes.ts: THEMES, themeStylesheet"]
+    Choice["theme/themeChoice.ts and ThemeProvider choice"]
+    Shell["AppShell, TopMenu, SideMenu, StatusBar, ContentPanel, PanelGrid, Window, ThemeSwitch"]
+    Older["Terminal* components: Tailwind midnight classes"]
+  end
+  Themes --> Tokens
+  Choice --> Themes
+  Shell --> Tokens
+  Shell --> Choice
+  Older -->|host Tailwind maps midnight-* to --m-*| Themes
+```
+
+C3, the theme choice at run time:
+
+```mermaid
+sequenceDiagram
+  participant P as Person
+  participant S as ThemeSwitch
+  participant C as ThemeProvider choice
+  participant D as document
+  P->>S: picks "Linen"
+  S->>C: setThemeId('linen')
+  C->>C: localStorage.setItem(key, 'linen') (try/catch)
+  C->>D: html[data-theme=linen], color-scheme: light
+  D-->>P: every var(--studio-*) / var(--m-*) resolves to Linen
+  S->>S: onChange('linen') — the host may also save it to the account
+```
+
+C4, the code: `src/theme/themes.ts` (the values), `src/theme/themeChoice.ts`
+(the state), `src/theme/ThemeProvider.tsx` (the wiring), and one file per
+component in `src/components/`.
+
+## Principles
+
+1. **A terminal, a workbench.** These are tools people keep open all day.
+   Dense, quiet, monospace for anything a machine said (ids, sizes,
+   timestamps, logs), sans for anything a person reads. No decoration that
+   does not carry information.
+2. **Boundaries come from the background ladder, not from borders.** Each
+   region sits one step up from what it is on: `ground` → `panel` → `card`
+   (→ `selected` for what is picked). A hairline (`line`, `rule`) is for a
+   list's row separators and for something floating; never a box round
+   every box.
+3. **Mutations happen in dialogs.** A page shows state. Creating, editing,
+   deleting or anything that needs a decision opens a dialog
+   (`TerminalDialog`, `TerminalDialogConfirmation`) with the consequence
+   written out. Windows (`Window`) are for tools beside the work (a log
+   tail, an inspector), not for decisions; they are not modal.
+4. **Keyboard first.** Every control is reachable by Tab and has a visible
+   focus ring (`tux-focus`: 2px accent). Lists move with the arrow keys,
+   Home and End. Escape closes whatever opened last (menu, drawer, window,
+   dialog). Nothing works only on hover.
+5. **Colour is never the only signal.** A state is a dot *and* a word. A
+   chart series is a colour *and* a label. Text keeps text colours; a
+   coloured mark beside it carries identity.
+6. **One token, every theme.** Components name roles (`studio.panel`,
+   `studio.danger`), never hex. A colour a component needs and the tokens
+   lack is a new token here, with a value in every theme.
+
+## Themes
+
+Ten themes. The ids are the ones apps already store, so a saved choice
+carries over; Graphite is what an app draws when nothing is saved.
+
+| id | Label | Scheme | Character | Where its palette comes from |
+|---|---|---|---|---|
+| `graphite` | Graphite | dark | The softer dark; **the default** | Studio's Graphite, verbatim |
+| `dark` | Oxide | dark | The original warm dark | The library's own fallbacks (unchanged) |
+| `light` | Paper | light | Daylight | Studio's light palette, verbatim |
+| `linen` | Linen | light | Cream paper, ink blue | Classic's Linen (see note) |
+| `slate` | Slate | dark | Clean professional, steel accent | Classic, derived |
+| `dusk` | Dusk | dark | Indigo and violet | Classic, derived |
+| `tide` | Tide | dark | Deep sea, aqua | Classic, derived |
+| `bbs` | BBS | dark | Amber on black | Classic, derived |
+| `phosphor` | Phosphor | dark | Green glass terminal | Classic, derived |
+| `october` | Red October | dark | Cold red on black | Classic, derived |
+
+Plus `system`, offered when `allowSystem` is set: it follows the device,
+Graphite in dark and Paper in light, and is resolved in CSS alone
+(`@media (prefers-color-scheme: light)`), so it is right before any script
+runs.
+
+**Adopting without a visual change.** Graphite, Oxide and Paper are the
+Studio palettes as drawn today, value for value, and the `--m-*` palettes
+of every theme are Classic's values. Linen is the one deliberate
+difference: Studio drew Linen with Paper's colours as a stopgap; the
+library's Linen is its own cream-and-ink palette, matching Classic. An app
+that wants the old Studio Linen can pass its own `themes` list.
+
+**Deriving a Studio palette from a Classic one** (Slate, Dusk, Tide, BBS,
+Phosphor, Red October). The values in `themes.ts` were computed once by
+this rule and written out:
+
+- `ground` = base; `header` = 70% base→surface; `panel` = surface;
+  `card` = 60% surface→elevated; `selected`/`segment` = 60% elevated→raised;
+  `line` = border; `dashed` = border-subtle
+- `text` = text-primary; `textBody` = text-secondary; `textMuted` =
+  text-body; `textFaint` = text-muted, lightened until 4.5:1 on `card`;
+  `textQuiet` = text-subdued, lightened until 3.6:1; `textDim` = text-disabled
+- `accent` = accent; `link` = accent-bright; `notice` = accent-glow;
+  `ink` = base; `accentLine` = 40% base→accent
+- `splitter` = border-subtle, lightened until 3:1 on `selected`
+
+`src/theme/themes.test.ts` holds every theme to the floors below, so a
+new or edited theme that misses one fails the build.
+
+### Applying themes
+
+- **With the provider** (recommended): `<ThemeProvider choice>` writes the
+  stylesheet, sets `data-theme` on `<html>`, and saves the choice under
+  `storageKey` (default `tux.theme`; an app passes its existing key so
+  saved choices carry over). Storage is wrapped in try/catch: in a private
+  window the theme still applies, it just is not saved.
+- **Without it**: render `<ThemeStyles />` (or put `themeStylesheet()`
+  into your CSS at build time) and set `data-theme` yourself.
+- **A subtree in another theme**: `<ThemeScope themeId="light">` (a
+  preview, a light terminal on a dark page).
+- **Tailwind hosts** (the older `Terminal*` components): map the
+  `midnight-*` colours to the variables, as the agent studio portal already does —
+  `base: 'var(--m-base)'`, `surface: 'var(--m-surface)'`, … — and those
+  components follow the theme too. A host whose Tailwind colours are
+  literal hex (the operator console today) is unaffected by any of this
+  until it opts in.
+
+### Colour tokens
+
+Every token is a CSS variable `--studio-<kebab-name>`, and `studio.<name>`
+in code is `var(--studio-<name>, <Oxide value>)`, so a page with no theme
+set draws Oxide exactly as before. The core tokens, per theme:
+
+| Token | CSS variable | Graphite (`graphite`) | Oxide (`dark`) | Paper (`light`) | Linen (`linen`) | Slate (`slate`) | Dusk (`dusk`) | Tide (`tide`) | BBS (`bbs`) | Phosphor (`phosphor`) | Red October (`october`) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| ground | `--studio-ground` | `#1e1f22` | `#0f0e0d` | `#e7edf3` | `#f1ebdf` | `#0e1116` | `#100e1a` | `#071214` | `#0c0a06` | `#050805` | `#12080a` |
+| header | `--studio-header` | `#232428` | `#141210` | `#f4f7fa` | `#f8f4ec` | `#14181e` | `#151222` | `#0b181b` | `#120f0a` | `#0a0f0a` | `#190c10` |
+| panel | `--studio-panel` | `#25262a` | `#151311` | `#f4f7fa` | `#f8f4ec` | `#161b22` | `#171425` | `#0c1b1e` | `#14110c` | `#0c120c` | `#1c0e12` |
+| card | `--studio-card` | `#2b2c31` | `#1a1714` | `#ffffff` | `#fffdf8` | `#1a2029` | `#1c182c` | `#0f2024` | `#19150e` | `#101710` | `#221216` |
+| selected | `--studio-selected` | `#3b3c42` | `#2b2520` | `#dfe6ee` | `#e9e0cf` | `#212834` | `#242039` | `#152a2f` | `#211c12` | `#161f16` | `#2d161c` |
+| line | `--studio-line` | `#3c3d44` | `#2a2622` | `#c5ced8` | `#d6cab5` | `#2c3542` | `#2d2745` | `#1a363b` | `#3a2e14` | `#1e3a22` | `#4a2228` |
+| text | `--studio-text` | `#f1ece6` | `#ece6df` | `#1c232c` | `#1f2433` | `#f2f5f8` | `#f3f0ff` | `#e8fbfb` | `#ffe7a3` | `#d8ffd0` | `#f6eee8` |
+| textMuted | `--studio-text-muted` | `#d3ccc4` | `#c9c0b6` | `#3f4853` | `#3b4152` | `#c5ced8` | `#c4bce0` | `#a9cfd0` | `#c9a85c` | `#8fbf86` | `#cbb8b0` |
+| textFaint | `--studio-text-faint` | `#b8b1a9` | `#a39a90` | `#56606b` | `#575c6b` | `#8b97a6` | `#9c93bd` | `#7fa9ab` | `#a08040` | `#6a9a62` | `#a08078` |
+| textQuiet | `--studio-text-quiet` | `#aaa39b` | `#8a8178` | `#56606b` | `#575c6b` | `#6e7b8b` | `#776f96` | `#5e8587` | `#856f41` | `#55794f` | `#856b65` |
+| accent | `--studio-accent` | `#e8743b` | `#e8743b` | `#b3470f` | `#2b4f9e` | `#7aa2c7` | `#b18cff` | `#2fd6c3` | `#ffb000` | `#3dcc6e` | `#e23b3b` |
+| link | `--studio-link` | `#f2a679` | `#f0a070` | `#a8410c` | `#2b4f9e` | `#b7d0e6` | `#d2b8ff` | `#7ff0e2` | `#ffc44d` | `#7dff9a` | `#ff8a7a` |
+| ink | `--studio-ink` | `#160d07` | `#160d07` | `#ffffff` | `#ffffff` | `#0e1116` | `#100e1a` | `#071214` | `#0c0a06` | `#050805` | `#12080a` |
+| danger | `--studio-danger` | `#f0675f` | `#e5534b` | `#c0362c` | `#c0362c` | `#f0675f` | `#f0675f` | `#f0675f` | `#f0675f` | `#f0675f` | `#f0675f` |
+| warning | `--studio-warning` | `#e5a83b` | `#e5a83b` | `#a15c00` | `#a15c00` | `#e5a83b` | `#e5a83b` | `#e5a83b` | `#e5a83b` | `#e5a83b` | `#e5a83b` |
+| success | `--studio-success` | `#4cc38a` | `#4cc38a` | `#2e7a3a` | `#2e7a3a` | `#4cc38a` | `#4cc38a` | `#4cc38a` | `#4cc38a` | `#4cc38a` | `#4cc38a` |
+| info | `--studio-info` | `#7cb2df` | `#6ea8d9` | `#2563a8` | `#2563a8` | `#7cb2df` | `#7cb2df` | `#7cb2df` | `#7cb2df` | `#7cb2df` | `#7cb2df` |
+| scheme | `color-scheme` | dark | dark | light | light | dark | dark | dark | dark | dark | dark |
+
+The full set (also `segment`, `textBody`, `textDim`, `accentLine`,
+`personInk`, `notice`, `inspector`, `terminal`, `dashed`, `track`,
+`waitingSurface`, `rowSelected`, `rule`, `threadRule`, `activeSurface`,
+`splitter`, `waiting`, `chip`, `paneFocus`, `grip`, `job.*`, `series[0..7]`)
+is in `src/theme/themes.ts`. The `--m-*` variables (`--m-base`,
+`--m-surface`, `--m-elevated`, `--m-raised`, `--m-input`, `--m-border`,
+`--m-border-subtle`, `--m-border-glow`, `--m-text-primary` …
+`--m-text-label`, `--m-accent`, `--m-accent-bright`, `--m-accent-glow`)
+are set by the same rule.
+
+What each role is for:
+
+| Role | Use |
+|---|---|
+| `ground` | The page; the content region of the shell |
+| `header` | Top bar, status bar, window title bars |
+| `panel` | Side menu, ContentPanel, windows, dialogs |
+| `card` | Something inside a panel; menus and popovers |
+| `selected` | The picked item (menu item, segment, window control hover) |
+| `rowSelected` | A picked or hovered table row |
+| `line` / `rule` | Hairline of something floating / a list's row separator |
+| `text` | Titles and values |
+| `textMuted` | Body text, menu items at rest |
+| `textFaint` | Secondary text, captions, inactive tabs |
+| `textQuiet` | Column headers, group labels, field captions (3:1 floor, not for sentences) |
+| `accent` | The one thing marked: active item bar, primary button, focus ring, active window |
+| `link` | Links in text |
+| `ink` | Text on an `accent` fill |
+
+### Contrast floors
+
+Tested for every theme on `ground`, `panel` and `card`:
+
+- `text` ≥ 7:1; `textMuted` and `textFaint` ≥ 4.5:1 (body text)
+- `textQuiet` ≥ 3:1 on `panel` (labels only)
+- `accent` and every state colour ≥ 3:1 (marks, dots, focus rings)
+- `ink` on `accent` ≥ 4.5:1; `splitter` on `selected` ≥ 3:1
+
+## Typography
+
+Two families: **IBM Plex Sans** (`studio.font`) for interface text, **IBM
+Plex Mono** (`studio.mono`) for machine text (ids, numbers, sizes,
+timestamps, code, logs, the brand mark). Hosts load them (Google Fonts or
+`@fontsource`); the stacks fall back to the system sans and mono.
+
+| Step | Size / weight | Use |
+|---|---|---|
+| Display | 24 / 600 mono | A stat tile's number |
+| Title | 15 / 600 | A page title, the product name |
+| Heading | 13 / 600 | A panel's title |
+| Body | 13 / 400 | Menu items, table cells, most text |
+| Small | 12 / 400 | Captions, the status bar, window titles (600) |
+| Label | 11 / 600, uppercase, 0.06em tracking | Group labels, column headers |
+
+Line height 1.4 for UI, 1.5–1.6 for prose and logs. Numbers in tables are
+mono so columns line up.
+
+## Spacing
+
+A 4px grid. The steps in use: **2** (between menu items), **4**, **6**,
+**8** (inside controls, between icon and label), **10**, **12** (panel
+grid gap, side padding of bars), **14** (panel padding), **16**, **24**.
+Controls are 28–32px tall; menu items 32; the top bar 52 (44 compact);
+the status bar 28; window title bars 32. Dense by default: a console shows
+data, not air.
+
+## Radius
+
+Every corner goes through `radius(n)`: `calc(var(--studio-radius, 1) * n)`.
+A host sets `--studio-radius: 0` for straight edges everywhere (the agent
+studio does) and leaves it unset for rounded ones. `radius.test.ts` fails
+on a raw `borderRadius` in a Studio component.
+
+| n | Use |
+|---|---|
+| 2–4 | Legend keys, small chips, window controls |
+| 6 | Buttons, menu items, inputs |
+| 8 | Panels, menus, windows |
+| 12–14 | Board cards, dialogs |
+| `50%` | Dots and avatars |
+
+## Elevation
+
+Flat by default; the ladder does the work. Shadows only for things that
+float over other content:
+
+| Level | Shadow | Use |
+|---|---|---|
+| 0 | none | Everything in the page flow |
+| 1 | hairline `line` | An outlined ContentPanel, where the ladder step is too close (over a chart or an image) |
+| 2 | `0 8px 24px rgba(0,0,0,.35)` + hairline | Menus, popovers, dock chips, inactive windows |
+| 3 | `0 16px 40px rgba(0,0,0,.45)` + hairline | The active window, the side-menu drawer, dialogs |
+
+z-order: content 0, windows 10+ (one step per window, raised on touch),
+top bar 20, drawer scrim 25, drawer 30, menus 40, dialogs 50.
+
+## Iconography
+
+- Stroke icons on a 24px grid, 2px stroke, round caps and joins — lucide's
+  grammar. Hosts use `lucide-react`; the shell's own glyphs
+  (`shellIcons.tsx`) are drawn the same way so the two sit together.
+- 16px in menus and bars, 14–15px in panel actions, 12–13px in window
+  title bars and status segments.
+- An icon alone is a button only with an `aria-label` and a `title`.
+  Icons are `aria-hidden`; the text beside them, or the label, carries
+  the meaning.
+- Icons take `currentColor`. The active item's icon takes `accent`.
+
+## States
+
+| State | Token | Draw it as |
+|---|---|---|
+| Healthy / done | `success` | dot + "Active", "Connected" |
+| Needs attention | `warning` | dot + "Draining", "Connecting" (pulses while it lasts) |
+| Failed / destructive | `danger` | dot + "Unreachable"; destructive buttons |
+| Informational | `info` | dot + "One draining", "Indexing" |
+| Waiting on a person | `waiting` | AgentState's waiting look |
+| Neutral / off | `textQuiet` | dot + "Disconnected" |
+
+Always a dot (or icon) and a word. State colours are reserved: never a
+chart series, never decoration. Disabled is 50% opacity and no pointer.
+
+## Data visualisation
+
+- **Categorical series**: `studio.series[0..7]` (`--studio-series-1..8`),
+  in that fixed order, never cycled: blue, orange, aqua, yellow, magenta,
+  green, violet, red. Dark themes use one stepping, light themes another
+  (validated for colour-vision deficiency on both grounds). A ninth series
+  folds into "Other".
+- **Colour follows the entity, not its rank**: filtering a series out
+  must not repaint the others.
+- **Scatter, bubble and maps** (every pair visible at once): at most three
+  series; beyond that, facet.
+- **Light themes**: aqua, yellow, magenta and orange are under 3:1 on
+  light grounds, so a light-theme chart writes its values out (direct
+  labels or a table view).
+- **Sequential** (magnitude): one hue, light → dark. **Diverging**: two
+  hues and a neutral grey middle. Never a rainbow.
+- **Marks**: thin; a 2px gap of the surface between stacked segments; a
+  legend whenever there are two or more series; text in text colours,
+  never in the series colour.
+- **One y-axis.** Two measures of different scale are two charts.
+- Status colours are not series colours, and series colours are not
+  states.
+
+## Layout regions
+
+```
++-----------------------------------------------------------+
+| TopMenu: [menu] [mark] Name  [lead]  Sections…   [trailing]|  header
++------------+----------------------------------------------+
+| SideMenu   | Content (ground)                             |
+| (panel)    |   PanelGrid of ContentPanels (panel)         |
+|  group     |   WindowManager: floating Windows (panel)    |
+|   item     |                                              |
+|  [<<]      |                                              |
++------------+----------------------------------------------+
+| StatusBar: ● Connected | org | user | …      theme | v1.2.3|  header
++-----------------------------------------------------------+
+```
+
+- **Top bar**: brand, a lead slot (organization chip, switcher), the
+  app's sections as links with `aria-current="page"`, and a trailing slot
+  (theme switch, person, a primary action). Narrow: the name hides behind
+  the mark and the sections scroll sideways; the bar never wraps.
+- **Side menu**: groups with uppercase labels, icons, an active item
+  marked by `selected` and a 2px accent bar. Collapses to an icon rail
+  (labels become tooltips and accessible names). Below 760px of shell
+  width it is a drawer over the content, closed by Escape, the scrim, or a
+  choice.
+- **Content**: `ground`. Pages are a PanelGrid (12 columns; every panel
+  full width below 720px of grid width) of ContentPanels.
+- **Windows**: float in a WindowManager over the content; clamped so a
+  title bar is always reachable; minimized to a dock at the bottom-left;
+  maximized to fill the content; keyboard Escape / Alt+Arrow /
+  Alt+Shift+Arrow.
+- **Status bar**: connection first (a dot in its state colour and a
+  word), then organization and user; theme and version at the end.
+  Segments marked optional drop out below 560px of bar width.
+
+The shell adapts to its own width (ResizeObserver, container queries),
+not the window's, so a shell inside a window or a preview behaves as on a
+phone when it is that narrow.
+
+## Components
+
+| Component | Props (summary) |
+|---|---|
+| `AppShell` | `top`, `side`, `status`, `children`; `sideCollapsed` / `defaultSideCollapsed` / `onSideCollapsedChange`; `sideWidth` (232), `sideCollapsedWidth` (56), `narrowAt` (760), `height` ('100%'), `contentLabel`, `contentPadding`. `useAppShell()` → `{ sideCollapsed, setSideCollapsed, narrow, drawerOpen, setDrawerOpen, toggleSide, hasSide }` |
+| `TopMenu` | `brand { mark, name, href }`, `lead`, `items [{ id, label, icon, href, disabled }]`, `current`, `onNavigate(id, event)`, `trailing`, `menuButton`, `compact`, `label` |
+| `SideMenu` | `groups [{ id, label, items [{ id, label, icon, href, badge, disabled }], collapsible, defaultCollapsed }]`, `current`, `onSelect(id, item, event)`, `collapsed`, `header`, `footer`, `collapseToggle`, `label` |
+| `StatusBar` | `connection { state: connected\|connecting\|disconnected\|error, label, title, onClick }`, `org`, `user`, `theme`, `version`, `segments [{ id, label, value, tone, icon, title, onClick, align, optional }]`, `label` |
+| `ContentPanel` | `title`, `subtitle`, `actions`, `toolbar`, `footer`, `tone` ('panel'\|'card'), `outlined`, `padding` (14), `span` (1–12), `rowSpan`, `height`, `level` (2–4) |
+| `PanelGrid` | `gap` (12), `padding` (12), `rowHeight` |
+| `WindowManager` | `dock` (true), `baseZ` (10). `useWindowManager()` → `{ order, active, focus, minimize, restore }` |
+| `Window` | `id`, `title`, `titleText`, `icon`, `actions`, `defaultRect` / `rect` + `onRectChange`, `minWidth` (240), `minHeight` (140), `movable`, `resizable`, `minimizable`, `maximizable`, `defaultMaximized`, `onMaximizedChange`, `onClose`, `closeOnEscape` (true), `padding` |
+| `ThemeSwitch` | `variant` ('swatch'\|'label'), `placement` ('below'\|'above'), `align` ('start'\|'end'), `onChange(id)`, `menuFooter`, `label`, `options` (when used without the provider) |
+| `ThemeScope` | `themeId`, `paint` (true) |
+| `ThemeProvider` | existing `theme`, plus `choice` (true or `{ themes, themeId, defaultThemeId, onChange, storageKey, allowSystem, target }`) and `themeStyles` |
+
+Built on what was here: AppHeader stays the pixel-checked Studio header
+and TopMenu is its general form with slots; TerminalSidebar stays the
+resizable aside and SideMenu is the navigation that can sit in it;
+TerminalFooter stays for Tailwind hosts and StatusBar is its Studio form;
+Panel stays the board card and ContentPanel is the page region.
+
+## Do and don't
+
+| Do | Don't |
+|---|---|
+| `background: studio.panel` | `background: '#25262a'` |
+| Step up the ladder to separate regions | Draw a border round every panel |
+| Put create/edit/delete in a dialog | Edit in place in a table row with no confirmation |
+| Dot + word for a state | A red row with no text |
+| `radius(8)` | `borderRadius: 8` |
+| Mono for ids, sizes, timestamps | Mono for sentences |
+| Add the missing prop to this library | Wrap a library component in app CSS overrides or portals |
+| A ninth series → "Other" | Generate a new hue |
+| `try { localStorage… } catch {}` | Assume storage exists |
+
+## Seeing it
+
+```bash
+node scripts/story-shots.mjs --story examples/shell/story.tsx --out /tmp/shots
+```
+
+shoots the full shell in every theme at 1440×900 and 400×860
+(`--click 'button[aria-label="Open menu"]' --suffix drawer` for the
+drawer). Examples hold sample data only: no product addresses, accounts or
+keys.
