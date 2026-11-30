@@ -55,6 +55,18 @@ type Palette = {
     // An agent waiting on a person (an approval, a review): the state that
     // asks for you, so it is its own colour, apart from the accent.
     waiting: string;
+    // A chip on the header (an organization, a count), tinted toward the accent.
+    chip: string;
+    // A pane that holds focus, a shade off the panel.
+    paneFocus: string;
+    // A pane's grip icon (TerminalSplit's handle).
+    grip: string;
+    // States (style guide, "States"). Each ships with an icon or a word,
+    // never colour alone, and none is reused as a chart series.
+    danger: string;
+    warning: string;
+    success: string;
+    info: string;
     job: {
         coordinator: string;
         builder: string;
@@ -62,6 +74,10 @@ type Palette = {
         security: string;
         person: string;
     };
+    // The categorical chart colours, in their fixed order (style guide,
+    // "Data visualisation"): series[0] is always the first series. Eight
+    // hues; a ninth series folds into "Other".
+    series: string[];
 };
 
 // The dark (Oxide) palette: the values every board was drawn with.
@@ -96,6 +112,13 @@ export const studioDark: Palette = {
     activeSurface: '#1f1a16',
     splitter: '#7d7369',
     waiting: '#f2cf4a',
+    chip: '#2a1d14',
+    paneFocus: '#1c1916',
+    grip: '#5a524a',
+    danger: '#e5534b',
+    warning: '#e5a83b',
+    success: '#4cc38a',
+    info: '#6ea8d9',
     job: {
         coordinator: '#f2b35b',
         builder: '#e8743b',
@@ -103,14 +126,18 @@ export const studioDark: Palette = {
         security: '#c79bd8',
         person: '#9fd39b',
     },
+    series: ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#008300', '#9085e9', '#e66767'],
 };
 
 const kebab = (s: string) => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-// varName is a token's CSS variable: textMuted is --studio-text-muted, and
-// job.reviewer is --studio-job-reviewer.
+// varName is a token's CSS variable: textMuted is --studio-text-muted,
+// job.reviewer is --studio-job-reviewer, and series.0 (the first chart
+// colour) is --studio-series-1.
 export function varName(token: string): string {
-    return `--studio-${token.split('.').map(kebab).join('-')}`;
+    const parts = token.split('.');
+    if (parts[0] === 'series' && parts.length === 2) return `--studio-series-${Number(parts[1]) + 1}`;
+    return `--studio-${parts.map(kebab).join('-')}`;
 }
 
 const asVar = (token: string, fallback: string) => `var(${varName(token)}, ${fallback})`;
@@ -119,15 +146,18 @@ const colours = Object.fromEntries(
     Object.entries(studioDark)
         .filter(([, v]) => typeof v === 'string')
         .map(([k, v]) => [k, asVar(k, v as string)]),
-) as Omit<Palette, 'job'>;
+) as Omit<Palette, 'job' | 'series'>;
 
 const job = Object.fromEntries(
     Object.entries(studioDark.job).map(([k, v]) => [k, asVar(`job.${k}`, v)]),
 ) as Palette['job'];
 
+const series = studioDark.series.map((v, i) => asVar(`series.${i}`, v));
+
 export const studio = {
     ...colours,
     job,
+    series,
     font: '"IBM Plex Sans", sans-serif',
     mono: '"IBM Plex Mono", monospace',
 } as const;
@@ -139,10 +169,13 @@ export type StudioTokens = typeof studio;
 export function studioThemeVars(palette: Palette): Record<string, string> {
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(palette)) {
-        if (k === 'job') continue;
-        out[varName(k)] = v as string;
+        if (typeof v !== 'string') continue;
+        out[varName(k)] = v;
     }
     for (const [k, v] of Object.entries(palette.job)) out[varName(`job.${k}`)] = v;
+    palette.series.forEach((v, i) => {
+        out[varName(`series.${i}`)] = v;
+    });
     return out;
 }
 

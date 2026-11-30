@@ -35,7 +35,7 @@ describe('studio tokens', () => {
         expect(studio.job.reviewer).toBe('var(--studio-job-reviewer, #6ea8d9)');
         expect(studio.font).toBe('"IBM Plex Sans", sans-serif');
         for (const [k, v] of Object.entries(studioDark)) {
-            if (k !== 'job') expect((studio as Record<string, unknown>)[k]).toBe(`var(${varName(k)}, ${v})`);
+            if (typeof v === 'string') expect((studio as Record<string, unknown>)[k]).toBe(`var(${varName(k)}, ${v})`);
         }
     });
 
@@ -44,7 +44,9 @@ describe('studio tokens', () => {
         expect(vars['--studio-ground']).toBe('#ffffff');
         expect(vars['--studio-job-person']).toBe('#2a7a2a');
         expect(vars['--studio-accent-line']).toBe('#6a3e22');
-        expect(Object.keys(vars)).toHaveLength(Object.keys(studioDark).length - 1 + Object.keys(studioDark.job).length);
+        expect(vars['--studio-series-1']).toBe(studioDark.series[0]);
+        expect(vars['--studio-series-8']).toBe(studioDark.series[7]);
+        expect(Object.keys(vars)).toHaveLength(Object.keys(studioDark).length - 2 + Object.keys(studioDark.job).length + studioDark.series.length);
     });
 });
 

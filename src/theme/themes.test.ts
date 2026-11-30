@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { studioDark } from './studio';
+import { DEFAULT_THEME_ID, THEMES, findTheme, themeStylesheet, themeVars } from './themes';
+
+// WCAG relative luminance and contrast, for holding every theme to the
+// floors the style guide states.
+function luminance(hex: string): number {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function contrast(a: string, b: string): number {
+    const [x, y] = [luminance(a), luminance(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+describe('THEMES', () => {
+    it('keeps the ids an app already stores, in the menu order', () => {
+        expect(THEMES.map((t) => t.id)).toEqual(['graphite', 'dark', 'light', 'linen', 'slate', 'dusk', 'tide', 'bbs', 'phosphor', 'october']);
+        expect(DEFAULT_THEME_ID).toBe('graphite');
+        expect(findTheme('dark')?.label).toBe('Oxide');
+        expect(findTheme('light')?.label).toBe('Paper');
+        expect(findTheme('nope')).toBeUndefined();
+    });
+
+    it('draws Oxide with the library fallbacks, so a page with no theme set is unchanged', () => {
+        expect(findTheme('dark')?.studio).toBe(studioDark);
+    });
+
+    it('keeps the Studio palettes as drawn today', () => {
+        const graphite = findTheme('graphite')!.studio;
+        expect([graphite.ground, graphite.panel, graphite.card, graphite.accent, graphite.splitter]).toEqual(['#1e1f22', '#25262a', '#2b2c31', '#e8743b', '#8a8b93']);
+        const paper = findTheme('light')!.studio;
+        expect([paper.ground, paper.card, paper.text, paper.accent, paper.segment]).toEqual(['#e7edf3', '#ffffff', '#1c232c', '#b3470f', '#ffffff']);
+    });
+
+    it('gives every theme every token', () => {
+        const keys = Object.keys(studioDark).sort();
+        for (const t of THEMES) {
+            expect(Object.keys(t.studio).sort(), t.id).toEqual(keys);
+            expect(Object.keys(t.studio.job).sort(), t.id).toEqual(Object.keys(studioDark.job).sort());
+            expect(t.studio.series, t.id).toHaveLength(8);
+            for (const v of Object.values(themeVars(t))) expect(v, t.id).toMatch(/^#[0-9a-f]{6}$/);
+        }
+    });
+
+    it.each(THEMES.map((t) => [t.id, t] as const))('%s meets the contrast floors', (_id, t) => {
+        const s = t.studio;
+        for (const surface of [s.ground, s.panel, s.card]) {
+            expect(contrast(s.text, surface)).toBeGreaterThanOrEqual(7);
+            expect(contrast(s.textMuted, surface)).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(s.textFaint, surface)).toBeGreaterThanOrEqual(4.5);
+            expect(contrast(s.accent, surface)).toBeGreaterThanOrEqual(3);
+            for (const state of [s.danger, s.warning, s.success, s.info]) expect(contrast(state, surface)).toBeGreaterThanOrEqual(3);
+        }
+        expect(contrast(s.textQuiet, s.panel)).toBeGreaterThanOrEqual(3);
+        expect(contrast(s.ink, s.accent)).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(s.splitter, s.selected)).toBeGreaterThanOrEqual(3);
+    });
+
+    it('climbs the ladder: each step is a different surface from the one under it', () => {
+        for (const t of THEMES) {
+            const s = t.studio;
+            expect(new Set([s.ground, s.panel]).size, t.id).toBe(2);
+            expect(s.selected, t.id).not.toBe(s.panel);
+        }
+    });
+});
+
+describe('themeStylesheet', () => {
+    it('writes one rule per theme on data-theme, with its colour scheme', () => {
+        const css = themeStylesheet();
+        for (const t of THEMES) expect(css).toContain(`[data-theme="${t.id}"]{color-scheme:${t.scheme};`);
+        expect(css).toContain('--studio-ground:#1e1f22;');
+        expect(css).toContain('--m-base:#1e1f22;');
+        expect(css).toContain('--studio-series-1:');
+    });
+
+    it("resolves 'system' in CSS: Graphite, and Paper when the device prefers light", () => {
+        const css = themeStylesheet();
+        expect(css).toContain('[data-theme="system"]{color-scheme:dark;--studio-ground:#1e1f22;');
+        expect(css).toContain('@media (prefers-color-scheme: light){[data-theme="system"]{color-scheme:light;--studio-ground:#e7edf3;');
+    });
+});
