@@ -1,10 +1,13 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { studio, radius } from '../theme/studio';
 import { useThemeChoice, useThemeChoiceState } from '../theme/themeChoice';
 import type { ThemeChoiceOptions } from '../theme/themeChoice';
 import { DEFAULT_LIGHT_THEME_ID, DEFAULT_THEME_ID, SYSTEM_THEME_ID, findTheme } from '../theme/themes';
 import { ShellIcon } from './shellIcons';
 import { ShellStyles } from './shellStyles';
+import { placeMenu } from './menuPlacement';
+import type { MenuPlace } from './menuPlacement';
 
 // ThemeSwitch is the Appearance menu: a button showing the current theme's
 // swatch (and its name, as `variant="label"`), and a menu of every theme
@@ -16,11 +19,18 @@ import { ShellStyles } from './shellStyles';
 //
 // Keyboard: the button opens the menu on the ticked theme; Up/Down move,
 // Enter or Space choose, Escape and Tab close it and return to the button.
+//
+// The menu is drawn in a portal on <body>, `fixed`, at a place worked out
+// from the button (menuPlacement.ts): on the side `placement` asks for when
+// it fits, else flipped to the side with more room, capped to that room and
+// scrolling inside; slid sideways to stay inside the viewport. So a switch
+// at the bottom of the screen, or inside a status bar segment that clips
+// its content, still opens a whole, visible menu.
 
 export interface ThemeSwitchProps {
     /** 'swatch' (the chip alone, for a top bar) or 'label' (chip and name, for a status bar). Default 'swatch'. */
     variant?: 'swatch' | 'label';
-    /** Open the menu below the button or above it (in a status bar). Default 'below'. */
+    /** Open the menu below the button or above it (in a status bar). It flips when only the other side has room. Default 'below'. */
     placement?: 'below' | 'above';
     /** Align the menu with the button's start or end edge. Default 'end'. */
     align?: 'start' | 'end';
@@ -55,6 +65,14 @@ const Swatch: React.FC<{ swatch: [string, string]; on?: boolean; size?: number; 
     </span>
 );
 
+// MENU_WIDTH and MENU_MAX_HEIGHT: the menu at its largest; a small window
+// gets less (placeMenu).
+const MENU_WIDTH = 248;
+const MENU_MAX_HEIGHT = 460;
+
+// useIsoLayoutEffect: a layout effect in the browser, a plain one on a server.
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
 interface MenuEntry {
     id: string;
     label: string;
@@ -71,6 +89,7 @@ export const ThemeSwitch: React.FC<ThemeSwitchProps> = ({ variant = 'swatch', pl
     const [open, setOpen] = useState(false);
     const button = useRef<HTMLButtonElement>(null);
     const menu = useRef<HTMLDivElement>(null);
+    const [place, setPlace] = useState<MenuPlace | null>(null);
 
     const entries: MenuEntry[] = choice.themes.map((t) => ({ id: t.id, label: t.label, hint: t.hint, swatch: t.swatch }));
     if (choice.allowSystem) {
@@ -84,6 +103,38 @@ export const ThemeSwitch: React.FC<ThemeSwitchProps> = ({ variant = 'swatch', pl
         setOpen(false);
         if (focusButton) button.current?.focus();
     };
+
+    // reposition: measure the button and the menu's natural height, and
+    // place the menu where it fits. Run on opening, and on any resize or
+    // scroll while open (the button moves with the page).
+    const reposition = useCallback(() => {
+        const anchor = button.current?.getBoundingClientRect();
+        if (!anchor) return;
+        const natural = menu.current ? menu.current.scrollHeight : MENU_MAX_HEIGHT;
+        setPlace(
+            placeMenu(anchor, {
+                placement,
+                align,
+                width: MENU_WIDTH,
+                maxHeight: Math.min(MENU_MAX_HEIGHT, natural || MENU_MAX_HEIGHT),
+                viewport: { width: window.innerWidth, height: window.innerHeight },
+            }),
+        );
+    }, [placement, align]);
+
+    useIsoLayoutEffect(() => {
+        if (!open) {
+            setPlace(null);
+            return;
+        }
+        reposition();
+        window.addEventListener('resize', reposition);
+        window.addEventListener('scroll', reposition, true);
+        return () => {
+            window.removeEventListener('resize', reposition);
+            window.removeEventListener('scroll', reposition, true);
+        };
+    }, [open, reposition]);
 
     useEffect(() => {
         if (!open) return;
@@ -120,10 +171,11 @@ export const ThemeSwitch: React.FC<ThemeSwitchProps> = ({ variant = 'swatch', pl
         close(true);
     };
 
-    const menuPlace: React.CSSProperties = {
-        ...(placement === 'above' ? { bottom: 'calc(100% + 6px)' } : { top: 'calc(100% + 6px)' }),
-        ...(align === 'end' ? { right: 0 } : { left: 0 }),
-    };
+    // Until it is measured (the first layout pass) the menu is drawn
+    // hidden, so it never flashes in the wrong place.
+    const menuPlace: React.CSSProperties = place
+        ? { top: place.top, bottom: place.bottom, left: place.left, width: place.width, maxHeight: place.maxHeight }
+        : { top: 0, left: 0, width: MENU_WIDTH, maxHeight: MENU_MAX_HEIGHT, visibility: 'hidden' };
 
     return (
         <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
@@ -155,19 +207,20 @@ export const ThemeSwitch: React.FC<ThemeSwitchProps> = ({ variant = 'swatch', pl
                 <Swatch swatch={shown.swatch} split={shown.split} on={open} size={variant === 'label' ? 11 : 14} />
                 {variant === 'label' ? <span>{shown.label}</span> : null}
             </button>
-            {open ? (
+            {open && typeof document !== 'undefined' ? createPortal(
                 <div
                     ref={menu}
                     role="menu"
                     aria-label={label}
+                    data-side={place?.side}
+                    className="tux-scroll"
                     style={{
-                        position: 'absolute',
+                        position: 'fixed',
                         ...menuPlace,
-                        zIndex: 40,
+                        // Above the shell's windows and a dialog's backdrop.
+                        zIndex: 1000,
                         display: 'flex',
                         flexDirection: 'column',
-                        width: 248,
-                        maxHeight: 'min(70vh, 460px)',
                         overflowY: 'auto',
                         padding: 6,
                         borderRadius: radius(8),
@@ -193,6 +246,7 @@ export const ThemeSwitch: React.FC<ThemeSwitchProps> = ({ variant = 'swatch', pl
                                 onClick={() => choose(t.id)}
                                 style={{
                                     display: 'flex',
+                                    flexShrink: 0,
                                     alignItems: 'center',
                                     gap: 10,
                                     width: '100%',
@@ -217,7 +271,8 @@ export const ThemeSwitch: React.FC<ThemeSwitchProps> = ({ variant = 'swatch', pl
                         );
                     })}
                     {menuFooter ? <div style={{ padding: '6px 8px 2px', fontSize: 12, color: studio.textFaint }}>{menuFooter}</div> : null}
-                </div>
+                </div>,
+                document.body,
             ) : null}
         </span>
     );

@@ -35,6 +35,10 @@ export type { ContentPanelProps, PanelGridProps } from './components/ContentPane
 export { Window, WindowManager, useWindowManager, clampRect, fitRect, openingRect, resizeRect } from './components/Window';
 export type { WindowProps, WindowManagerProps, WindowManagerApi, WindowRect, OpeningRect } from './components/Window';
 export { StatTile } from './components/StatTile';
+export { ActionCard } from './components/ActionCard';
+export type { ActionCardProps } from './components/ActionCard';
+export { placeMenu } from './components/menuPlacement';
+export type { AnchorRect, MenuPlacementOptions, MenuPlace } from './components/menuPlacement';
 export { CommandSearch, matchesQuery } from './components/CommandSearch';
 export type { CommandSearchProps, CommandItem, CommandSource } from './components/CommandSearch';
 export type { StatTileProps, StatTileDelta } from './components/StatTile';

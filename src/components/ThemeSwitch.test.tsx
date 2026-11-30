@@ -157,3 +157,39 @@ describe('ThemeSwitch', () => {
         expect(root().getAttribute('data-theme')).toBe('phosphor');
     });
 });
+
+describe('ThemeSwitch menu placement', () => {
+    const at = (rect: Partial<DOMRect>) =>
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ x: 0, y: 0, width: 80, height: 20, top: 0, bottom: 0, left: 0, right: 0, toJSON: () => ({}), ...rect } as DOMRect);
+
+    it('draws the menu on <body>, fixed, so no ancestor that clips can cut it', () => {
+        at({ top: 876, bottom: 896, left: 1300, right: 1380 });
+        render(
+            <ThemeProvider choice>
+                <span style={{ overflow: 'hidden' }} data-testid="clip">
+                    <ThemeSwitch variant="label" placement="above" />
+                </span>
+            </ThemeProvider>,
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Appearance/ }));
+        const menu = screen.getByRole('menu');
+        expect(screen.getByTestId('clip').contains(menu)).toBe(false);
+        expect(menu.parentElement).toBe(document.body);
+        expect(menu.style.position).toBe('fixed');
+    });
+
+    it('opens on the side with room when the asked side has none', () => {
+        Object.defineProperty(window, 'innerHeight', { value: 900, configurable: true });
+        Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
+        at({ top: 4, bottom: 24, left: 1300, right: 1380 });
+        render(
+            <ThemeProvider choice>
+                <ThemeSwitch placement="above" />
+            </ThemeProvider>,
+        );
+        fireEvent.click(screen.getByRole('button', { name: /Appearance/ }));
+        const menu = screen.getByRole('menu');
+        expect(menu.getAttribute('data-side')).toBe('below');
+        expect(menu.style.top).toBe('30px');
+    });
+});

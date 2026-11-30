@@ -19,6 +19,10 @@ export const SHELL_CSS = `
 .tux-panel-head{container-type:inline-size;container-name:tuxpanelhead}
 @container tuxpanelhead (max-width:480px){.tux-panel-row{flex-direction:column;align-items:stretch!important;gap:8px!important}.tux-panel-actions{justify-content:flex-start}}
 .tux-tile:hover{background:var(--studio-card,#1a1714)!important}
+.tux-action-card:hover:not(:disabled){background:var(--tux-card-hover)!important;box-shadow:inset 0 0 0 1px var(--studio-accent,#e8743b)}
+.tux-action-arrow{display:inline-block;transition:transform .12s ease-out}
+.tux-action-card:hover:not(:disabled) .tux-action-arrow{transform:translateX(3px)}
+@media (prefers-reduced-motion:reduce){.tux-action-arrow{transition:none}}
 .tux-topnav{scrollbar-width:none}
 .tux-topnav::-webkit-scrollbar{display:none}
 @keyframes tux-pulse{0%,100%{opacity:1}50%{opacity:.45}}

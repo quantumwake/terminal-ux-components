@@ -415,11 +415,25 @@ phone when it is that narrow.
 | `ContentPanel` | `title`, `subtitle`, `actions`, `toolbar`, `footer`, `tone` ('panel'\|'card'), `outlined`, `padding` (14), `span` (1–12), `rowSpan`, `height`, `level` (2–4). Under 480px of panel width the actions move below the title and subtitle |
 | `StatTile` | `label`, `value` (24/600 mono), `unit`, `delta { value, direction: up\|down\|flat, tone: neutral\|success\|warning\|danger, period }`, `note`, `onClick` (the tile becomes one button), `span` (3), `title` |
 | `PanelGrid` | `gap` (12), `padding` (12), `rowHeight` |
+| `ActionCard` | `title`, `description`, `icon`, `meta` (end of the first line: a role, a count; not a control), `action` (the verb, pinned to the bottom with an arrow), `onClick`, `disabled`, `tone` ('panel'\|'card'), `span` (6), `ariaLabel`, `tooltip`. The whole card is one button; a row of them lines up (same height, the action on one baseline). For choices and lists of things to open, never with a button inside |
 | `WindowManager` | `dock` (true), `baseZ` (10). `useWindowManager()` → `{ order, active, focus, minimize, restore }` |
 | `Window` | `id`, `title`, `titleText`, `icon`, `actions`, `defaultRect` (x, y in px; width, height in px or a share like '40%' of the content) / `rect` + `onRectChange`, `defaultAnchor` ('start'\|'end': x counts from the content's left or right edge), `minWidth` (240), `minHeight` (140), `movable`, `resizable`, `minimizable`, `maximizable`, `defaultMaximized`, `onMaximizedChange`, `onClose`, `closeOnEscape` (true), `padding` |
-| `ThemeSwitch` | `variant` ('swatch'\|'label'), `placement` ('below'\|'above'), `align` ('start'\|'end'), `onChange(id)`, `menuFooter`, `label`, `options` (when used without the provider) |
+| `ThemeSwitch` | `variant` ('swatch'\|'label'), `placement` ('below'\|'above'; flips when only the other side has room), `align` ('start'\|'end'), `onChange(id)`, `menuFooter`, `label`, `options` (when used without the provider). The menu is drawn fixed on `<body>` and kept inside the viewport (`placeMenu`), scrolling when the window is short |
 | `ThemeScope` | `themeId`, `paint` (true) |
 | `ThemeProvider` | existing `theme`, plus `choice` (true or `{ themes, themeId, defaultThemeId, onChange, storageKey, allowSystem, target }`) and `themeStyles` |
+
+Changes to existing components (0.18.0):
+
+- `ThemeSwitch`'s menu is drawn in a portal, `fixed`, placed by
+  `placeMenu(anchorRect, options)` (exported): on the side asked for when
+  it fits, else the side with more room; capped to that room, scrolling
+  inside; slid sideways into the viewport. Before, it was absolute inside
+  the button, so a status bar segment (`overflow: hidden`) cut it away and
+  a switch near an edge opened off screen.
+- `StatusBar` keeps the theme segment on a narrow bar (it was optional and
+  dropped, leaving a phone no way to change theme), and the connection
+  segment never shrinks; the user truncates first.
+- New `ActionCard`.
 
 Changes to existing components (0.17.0):
 
