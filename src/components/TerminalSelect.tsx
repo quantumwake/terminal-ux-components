@@ -8,6 +8,10 @@ import { useTheme } from '../theme';
 export interface TerminalSelectOption {
     value: string;
     label?: string;
+    /** Shown but not choosable: a choice that is coming, or not allowed here. */
+    disabled?: boolean;
+    /** Why it is disabled (or any short note), after the label: "label — hint". */
+    hint?: string;
 }
 
 export interface TerminalSelectProps {
@@ -28,9 +32,11 @@ export const TerminalSelect: React.FC<TerminalSelectProps> = ({
     className = '',
 }) => {
     const theme = useTheme();
-    const opts = options.map((o) =>
-        typeof o === 'string' ? { value: o, label: o } : { value: o.value, label: o.label ?? o.value },
-    );
+    const opts = options.map((o) => {
+        if (typeof o === 'string') return { value: o, label: o, disabled: false };
+        const label = o.label ?? o.value;
+        return { value: o.value, label: o.hint ? `${label} — ${o.hint}` : label, disabled: !!o.disabled };
+    });
     const sizes: Record<string, string> = {
         small: 'px-2 py-1 text-xs',
         default: 'px-3 py-2 text-sm',
@@ -53,7 +59,7 @@ export const TerminalSelect: React.FC<TerminalSelectProps> = ({
             `}
         >
             {opts.map((o) => (
-                <option key={o.value} value={o.value}>
+                <option key={o.value} value={o.value} disabled={o.disabled}>
                     {o.label}
                 </option>
             ))}
