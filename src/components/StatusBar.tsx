@@ -9,7 +9,8 @@ import { ShellStyles } from './shellStyles';
 // Segments are separated by space and a hairline rule, not boxes. The known
 // ones have their own props; anything else goes in `segments`, at the start
 // or the end. On a narrow bar (its own width under 560px) the segments
-// marked optional drop out, so connection and user stay.
+// marked optional drop out, so connection, user and the theme control stay:
+// the theme is a control, and a phone has no other place to change it.
 //
 // It is TerminalFooter's Studio form: TerminalFooter remains for the
 // midnight/Tailwind apps, with a left and a right node.
@@ -82,7 +83,7 @@ function orderedSegments(props: StatusBarProps): StatusSegment[] {
     if (user !== undefined && user !== null) out.push({ id: 'user', label: 'user', value: user });
     out.push(...segments.filter((s) => (s.align ?? 'start') === 'start'));
     out.push(...segments.filter((s) => s.align === 'end'));
-    if (theme !== undefined && theme !== null) out.push({ id: 'theme', value: theme, align: 'end', optional: true });
+    if (theme !== undefined && theme !== null) out.push({ id: 'theme', value: theme, align: 'end' });
     if (version) out.push({ id: 'version', value: version, align: 'end', optional: true });
     return out;
 }
@@ -140,6 +141,9 @@ const Segment: React.FC<{ segment: StatusSegment; rule: boolean }> = ({ segment,
         height: 22,
         padding: '0 8px',
         minWidth: 0,
+        // The connection keeps its word whole; the user and the rest
+        // truncate first on a narrow bar.
+        flexShrink: id === 'connection' ? 0 : 1,
         // The hairline between segments: the one rule the bar draws.
         boxShadow: rule ? `inset 1px 0 0 ${studio.rule}` : undefined,
     };
