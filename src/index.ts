@@ -24,8 +24,14 @@ export type { ThemeDefinition, ThemeScheme, MidnightPalette, ThemeStylesheetOpti
 // Console shell (docs/STYLE-GUIDE.md, "Layout regions")
 export { AppShell, useAppShell } from './components/AppShell';
 export type { AppShellProps, AppShellContextValue } from './components/AppShell';
-export { TopMenu } from './components/TopMenu';
-export type { TopMenuProps, TopMenuItem, TopMenuOrganization } from './components/TopMenu';
+export { TopMenu, initialsOf } from './components/TopMenu';
+export type { TopMenuProps, TopMenuItem, TopMenuOrganization, TopMenuPerson } from './components/TopMenu';
+export { PageHeader } from './components/PageHeader';
+export type { PageHeaderProps } from './components/PageHeader';
+export { ListRow, ListRows } from './components/ListRow';
+export type { ListRowProps, ListRowsProps } from './components/ListRow';
+export { EmptyState } from './components/EmptyState';
+export type { EmptyStateProps } from './components/EmptyState';
 export { SideMenu } from './components/SideMenu';
 export type { SideMenuProps, SideMenuGroup, SideMenuItem } from './components/SideMenu';
 export { StatusBar } from './components/StatusBar';
@@ -126,7 +132,7 @@ export { TerminalDataTable2 } from './components/TerminalDataTable2';
 export type { TerminalDataTable2Props } from './components/TerminalDataTable2';
 
 export { TerminalTable } from './components/TerminalTable';
-export type { TerminalTableProps, TerminalTableColumn, TerminalTableSort, TerminalTableSortDirection } from './components/TerminalTable';
+export type { TerminalTableProps, TerminalTableColumn, TerminalTableSort, TerminalTableSortDirection, TerminalTableLook } from './components/TerminalTable';
 
 export { TerminalTransferList } from './components/TerminalTransferList';
 export type { TerminalTransferListProps, TerminalTransferListItem, TerminalTransferListAddAllResult } from './components/TerminalTransferList';

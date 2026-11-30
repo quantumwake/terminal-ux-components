@@ -45,8 +45,10 @@ Turn the themes on with `choice`; the provider then saves the choice, sets
 Theme ids: `graphite` (default), `dark` (Oxide), `light` (Paper), `linen`,
 `slate`, `dusk`, `tide`, `bbs`, `phosphor`, `october`, and `system` when
 `allowSystem` is set. Shell components: `AppShell`, `TopMenu`, `SideMenu`,
-`StatusBar`, `ContentPanel`, `PanelGrid`, `ActionCard`, `Window`,
-`WindowManager`, `ThemeSwitch`, `ThemeScope`. See them in every theme with
+`StatusBar`, `ContentPanel`, `PanelGrid`, `ActionCard`, `PageHeader`,
+`ListRow`, `ListRows`, `EmptyState`, `Window`, `WindowManager`,
+`ThemeSwitch`, `ThemeScope`; `TerminalTable look="studio"` for the App v2
+table. See them in every theme with
 `node scripts/story-shots.mjs --story examples/shell/story.tsx --out <dir>`.
 
 ## Peer dependencies
@@ -70,8 +72,9 @@ Current export set (`useTheme()`-based, fully typed):
   `TerminalTagField`, `TerminalInfoButton`, `TerminalDropdown`, `TerminalMeter`
 - **Layout:** `TerminalSplit`, `useFullscreen`
 - **Shell:** `AppShell`, `TopMenu`, `SideMenu`, `StatusBar`, `ContentPanel`,
-  `PanelGrid`, `ActionCard`, `Window`, `WindowManager`, `ThemeSwitch`,
-  `ThemeScope` (docs/STYLE-GUIDE.md)
+  `PanelGrid`, `ActionCard`, `PageHeader`, `ListRow`, `ListRows`,
+  `EmptyState`, `Window`, `WindowManager`, `ThemeSwitch`, `ThemeScope`
+  (docs/STYLE-GUIDE.md)
 
 ### `TerminalTabViewSection`
 

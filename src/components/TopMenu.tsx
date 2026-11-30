@@ -33,6 +33,17 @@ export interface TopMenuOrganization {
     hint?: string;
 }
 
+export interface TopMenuPerson {
+    name: string;
+    /** After the name: 'Admin', 'Member'. */
+    role?: string;
+    /** Two letters; default: from the name. */
+    initials?: string;
+    onClick?: () => void;
+    /** Tooltip (a username, an email). */
+    title?: string;
+}
+
 export interface TopMenuProps {
     /** The product: a mark (one or two letters, or an icon) and its name. */
     brand?: { mark?: React.ReactNode; name: React.ReactNode; href?: string };
@@ -53,8 +64,22 @@ export interface TopMenuProps {
     trailing?: React.ReactNode;
     /** Show the side-menu button. Default: when inside an AppShell with a side menu. */
     menuButton?: boolean;
-    /** A shorter bar (44px instead of 52px) for dense consoles. */
+    /** A shorter bar (44px instead of 52px) for dense consoles. Same as size 'compact'. */
     compact?: boolean;
+    /**
+     * The bar's height and brand scale. 'compact' 44px, 'default' 52px,
+     * 'large' 64px: the statefs.ai App v2 header (a 28px mark, a 17px name,
+     * a bordered organization chip, a hairline under the bar). Overrides
+     * `compact`.
+     */
+    size?: 'compact' | 'default' | 'large';
+    /**
+     * The signed-in person at the far right, as App v2 draws them: their
+     * initials on the person tint, then "Name · Role". Narrow, the initials
+     * only (the name stays the accessible name). With onClick it is a button
+     * (an account page, a menu).
+     */
+    person?: TopMenuPerson;
     /** Accessible name of the section links. Default 'Sections'. */
     label?: string;
 }
@@ -72,8 +97,12 @@ export const TopMenu: React.FC<TopMenuProps> = ({
     trailing,
     menuButton,
     compact = false,
+    size,
+    person,
     label = 'Sections',
 }) => {
+    const scale = size ?? (compact ? 'compact' : 'default');
+    const large = scale === 'large';
     const shell = useAppShell();
     const narrow = shell?.narrow ?? false;
     const showMenuButton = menuButton ?? Boolean(shell?.hasSide);
@@ -85,9 +114,10 @@ export const TopMenu: React.FC<TopMenuProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: narrow ? 8 : 14,
-                height: compact ? 44 : 52,
-                padding: narrow ? '0 8px' : '0 12px',
+                height: HEIGHT[scale],
+                padding: narrow ? '0 8px' : large ? '0 24px 0 16px' : '0 12px',
                 background: studio.header,
+                borderBottom: large ? `1px solid ${studio.line}` : undefined,
                 color: studio.text,
                 fontFamily: studio.font,
                 boxSizing: 'border-box',
@@ -108,9 +138,9 @@ export const TopMenu: React.FC<TopMenuProps> = ({
                     <ShellIcon name="menu" size={18} />
                 </button>
             ) : null}
-            {brand ? <Brand brand={brand} narrow={narrow} /> : null}
+            {brand ? <Brand brand={brand} narrow={narrow} large={large} /> : null}
             {organization !== undefined ? (
-                <OrgSwitcher current={organization} choices={organizations} onChoose={onOrganization} action={organizationAction} narrow={narrow} />
+                <OrgSwitcher current={organization} choices={organizations} onChoose={onOrganization} action={organizationAction} narrow={narrow} large={large} />
             ) : null}
             {lead ? <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 'none' }}>{lead}</div> : null}
             {items.length > 0 ? (
@@ -122,7 +152,41 @@ export const TopMenu: React.FC<TopMenuProps> = ({
             ) : null}
             <div style={{ flex: '1 1 0', minWidth: 0 }} />
             {trailing ? <div style={{ display: 'flex', alignItems: 'center', gap: 10, flex: 'none' }}>{trailing}</div> : null}
+            {person ? <PersonChip person={person} narrow={narrow} /> : null}
         </header>
+    );
+};
+
+const HEIGHT = { compact: 44, default: 52, large: 64 } as const;
+
+// initialsOf is two letters for a name: the first letters of its first two
+// words, or the first two letters of a single word.
+export function initialsOf(name: string): string {
+    const parts = String(name || '').trim().split(/[\s@._-]+/).filter(Boolean);
+    if (parts.length > 1) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return (parts[0] || '?').slice(0, 2).toUpperCase();
+}
+
+// PersonChip is the signed-in person (AppHeader's chip, for any console).
+const PersonChip: React.FC<{ person: TopMenuPerson; narrow: boolean }> = ({ person, narrow }) => {
+    const words = person.role ? `${person.name} · ${person.role}` : person.name;
+    const inner = (
+        <>
+            <span
+                aria-hidden="true"
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, flex: 'none', borderRadius: radius('50%'), background: studio.job.person, color: studio.personInk, fontSize: 11, fontWeight: 600 }}
+            >
+                {person.initials || initialsOf(person.name)}
+            </span>
+            <span style={narrow ? visuallyHidden : { maxWidth: 240, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{words}</span>
+        </>
+    );
+    const box: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 8, flex: 'none', minWidth: 0, fontSize: 13, color: studio.textFaint };
+    if (!person.onClick) return <span title={person.title} style={box}>{inner}</span>;
+    return (
+        <button type="button" className="tux-icon-btn tux-focus" title={person.title} onClick={person.onClick} style={{ ...box, height: 36, padding: '0 8px 0 4px', border: 0, borderRadius: radius(6), background: 'transparent', font: 'inherit', fontSize: 13, cursor: 'pointer' }}>
+            {inner}
+        </button>
     );
 };
 
@@ -147,7 +211,7 @@ const iconButton: React.CSSProperties = {
     cursor: 'pointer',
 };
 
-const Brand: React.FC<{ brand: NonNullable<TopMenuProps['brand']>; narrow: boolean }> = ({ brand, narrow }) => {
+const Brand: React.FC<{ brand: NonNullable<TopMenuProps['brand']>; narrow: boolean; large?: boolean }> = ({ brand, narrow, large = false }) => {
     const inner = (
         <>
             {brand.mark !== undefined ? (
@@ -157,14 +221,14 @@ const Brand: React.FC<{ brand: NonNullable<TopMenuProps['brand']>; narrow: boole
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        width: 26,
-                        height: 26,
+                        width: large ? 28 : 26,
+                        height: large ? 28 : 26,
                         borderRadius: radius(6),
                         background: studio.accent,
                         color: studio.ink,
                         fontFamily: studio.mono,
                         fontWeight: 600,
-                        fontSize: 13,
+                        fontSize: large ? 14 : 13,
                         flex: 'none',
                     }}
                 >
@@ -172,10 +236,10 @@ const Brand: React.FC<{ brand: NonNullable<TopMenuProps['brand']>; narrow: boole
                 </span>
             ) : null}
             {/* Narrow keeps the mark; the name stays for screen readers. */}
-            <span style={narrow && brand.mark !== undefined ? visuallyHidden : { fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap' }}>{brand.name}</span>
+            <span style={narrow && brand.mark !== undefined ? visuallyHidden : { fontSize: large ? 17 : 15, fontWeight: 600, whiteSpace: 'nowrap' }}>{brand.name}</span>
         </>
     );
-    const box: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 10, flex: 'none', color: studio.text, textDecoration: 'none' };
+    const box: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: large ? 12 : 10, flex: 'none', color: studio.text, textDecoration: 'none' };
     if (!brand.href) return <span style={box}>{inner}</span>;
     return (
         <a href={brand.href} className="tux-focus" style={{ ...box, borderRadius: radius(6) }}>
@@ -241,7 +305,8 @@ const OrgSwitcher: React.FC<{
     onChoose?: (id: string) => void;
     action?: TopMenuProps['organizationAction'];
     narrow: boolean;
-}> = ({ current, choices, onChoose, action, narrow }) => {
+    large?: boolean;
+}> = ({ current, choices, onChoose, action, narrow, large = false }) => {
     const [open, setOpen] = useState(false);
     const chip = useRef<HTMLButtonElement>(null);
     const menu = useRef<HTMLDivElement>(null);
@@ -293,7 +358,7 @@ const OrgSwitcher: React.FC<{
                 aria-expanded={open}
                 aria-label={`Organization: ${shown.label}`}
                 onClick={() => setOpen((o) => !o)}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: narrow ? 120 : 220, height: 30, padding: '0 10px', border: 0, borderRadius: radius(6), background: studio.track, color: studio.text, font: 'inherit', fontSize: 13, cursor: 'pointer' }}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: large ? 8 : 6, maxWidth: narrow ? 120 : 220, height: large ? 34 : 30, padding: large ? '0 12px' : '0 10px', border: large ? `1px solid ${studio.line}` : 0, borderRadius: radius(large ? 8 : 6), background: studio.track, color: studio.text, font: 'inherit', fontSize: 13, cursor: 'pointer', boxSizing: 'border-box' }}
             >
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shown.label}</span>
                 <span style={{ display: 'inline-flex', color: studio.textFaint, flex: 'none' }}>

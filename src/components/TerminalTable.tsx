@@ -25,6 +25,8 @@ import { useTheme } from '../theme';
 import { TerminalCheckbox } from './TerminalCheckbox';
 import { TerminalButton } from './TerminalButton';
 import { TerminalSelect } from './TerminalSelect';
+import { studio, radius } from '../theme/studio';
+import { ShellStyles } from './shellStyles';
 
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
@@ -43,7 +45,25 @@ export interface TerminalTableColumn<T> {
     sortable?: boolean;
     /** Elide this cell with `…` (+ a `title`) instead of widening the table. Overrides the table-level `truncate`. */
     truncate?: boolean;
+    /**
+     * Machine text (an id, a size, a count): set in IBM Plex Mono with
+     * tabular figures so a column lines up. Studio look only; the terminal
+     * look is mono throughout.
+     */
+    mono?: boolean;
 }
+
+/**
+ * How the table is drawn.
+ *
+ * - `terminal` (default): the dense mono table every existing host has.
+ * - `studio`: the statefs.ai App v2 table (style guide, "Tables and
+ *   lists"): IBM Plex Sans, a header band on `card`, comfortable rows with
+ *   a `rule` between them, a hover and an active row on the background
+ *   ladder, in a framed `panel`. Drawn from the studio tokens, so it
+ *   follows the theme without the host's Tailwind.
+ */
+export type TerminalTableLook = 'terminal' | 'studio';
 
 export type TerminalTableSortDirection = 'asc' | 'desc';
 
@@ -83,8 +103,24 @@ export interface TerminalTableProps<T> {
     headerClassName?: string;
     /** Extra classes on the paging footer, e.g. to sit it on an elevated band. */
     footerClassName?: string;
-    /** Tight row padding. Default true. */
+    /** Tight row padding. Default: true for the terminal look, false for the studio look. */
     dense?: boolean;
+    /** The table's look; default 'terminal' (unchanged). See TerminalTableLook. */
+    look?: TerminalTableLook;
+    /** Studio look: draw the table in its own framed panel (border and corners). Default true. */
+    framed?: boolean;
+    /**
+     * The row that is open elsewhere (in an inspector, a window): drawn on
+     * `selected` with an accent bar, and marked aria-current. Compared as a
+     * string with `rowKey`. Studio look only.
+     */
+    activeKey?: React.Key | null;
+    /**
+     * Studio look: below 600px of the table's own width, each row becomes a
+     * stacked item — the first column as its heading, every other column a
+     * "label  value" line (App v2's people table on a phone). Default true.
+     */
+    stack?: boolean;
     /**
      * Elide every cell with `…` (+ a `title` with the full text) rather than
      * letting a wide table scroll sideways. Default false — the historical
@@ -148,9 +184,10 @@ interface PagingFooterProps {
     pageSizeOptions?: number[];
     onPageSizeChange?: (pageSize: number) => void;
     className?: string;
+    studioLook?: boolean;
 }
 
-function PagingFooter({ page, pageSize, total, hasMore, rowCount, onPageChange, pageSizeOptions, onPageSizeChange, className }: PagingFooterProps) {
+function PagingFooter({ page, pageSize, total, hasMore, rowCount, onPageChange, pageSizeOptions, onPageSizeChange, className, studioLook = false }: PagingFooterProps) {
     const theme = useTheme();
     const { start, end } = pageBounds(page, pageSize, rowCount);
     const totalKnown = total !== undefined;
@@ -170,7 +207,10 @@ function PagingFooter({ page, pageSize, total, hasMore, rowCount, onPageChange, 
     };
 
     return (
-        <div className={cx('flex flex-none flex-wrap items-center justify-between gap-2 border-t px-2 py-1.5', theme.border, theme.default.text.muted, className)}>
+        <div
+            className={studioLook ? cx('flex flex-none flex-wrap items-center justify-between gap-2', className) : cx('flex flex-none flex-wrap items-center justify-between gap-2 border-t px-2 py-1.5', theme.border, theme.default.text.muted, className)}
+            style={studioLook ? { borderTop: `1px solid ${studio.line}`, padding: '8px 12px', color: studio.textFaint, fontFamily: studio.font, fontSize: 12 } : undefined}
+        >
             <span className="text-[11px] tabular-nums">{rangeText}</span>
             <div className="flex items-center gap-3">
                 {pageSizeOptions && pageSizeOptions.length > 0 && onPageSizeChange && (
@@ -198,6 +238,50 @@ function PagingFooter({ page, pageSize, total, hasMore, rowCount, onPageChange, 
     );
 }
 
+// studioStyles are the studio look's boxes (style guide, "Tables and
+// lists"): the frame is a `panel` with a `line` hairline, the header a
+// `card` band in 12px `textFaint`, each row a `rule` apart. Comfortable rows
+// are 12px x 16px; dense ones 8px x 12px.
+function studioStyles(tight: boolean) {
+    const pad = tight ? '8px 12px' : '12px 16px';
+    const headPad = tight ? '8px 12px' : '10px 16px';
+    return {
+        frame: { display: 'flex', flexDirection: 'column', minHeight: 0, background: studio.panel, border: `1px solid ${studio.line}`, borderRadius: radius(12), overflow: 'hidden' } as React.CSSProperties,
+        table: { width: '100%', borderCollapse: 'collapse', fontFamily: studio.font, fontSize: tight ? 13 : 14, lineHeight: 1.4, color: studio.text } as React.CSSProperties,
+        thead: { background: studio.card } as React.CSSProperties,
+        sticky: { position: 'sticky', top: 0, zIndex: 1 } as React.CSSProperties,
+        th: { padding: headPad, fontSize: 12, fontWeight: 500, color: studio.textFaint, whiteSpace: 'nowrap', textAlign: 'left', borderBottom: `1px solid ${studio.line}`, background: studio.card } as React.CSSProperties,
+        sortButton: { display: 'inline-flex', alignItems: 'center', gap: 4, padding: 0, border: 0, background: 'transparent', color: 'inherit', font: 'inherit', cursor: 'pointer' } as React.CSSProperties,
+        td: { padding: pad, verticalAlign: 'middle' } as React.CSSProperties,
+        notice: { padding: '28px 16px', textAlign: 'center', fontSize: 13, color: studio.textFaint } as React.CSSProperties,
+        error: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, color: studio.danger } as React.CSSProperties,
+    };
+}
+
+type StudioBoxes = ReturnType<typeof studioStyles>;
+
+// studioRow is one body row: a `rule` under it (none under the last, the
+// frame closes it), and the background ladder for state: `selected` with
+// an accent bar for the active row, `rowSelected` for a checked one. Hover
+// is SHELL_CSS's .tux-row-click.
+function studioRow(state: { last: boolean; selected: boolean; active: boolean; focused: boolean }): React.CSSProperties {
+    const out: React.CSSProperties = { borderBottom: state.last ? undefined : `1px solid ${studio.rule}` };
+    if (state.active) return { ...out, background: studio.selected, boxShadow: `inset 3px 0 0 ${studio.accent}` };
+    if (state.selected) return { ...out, background: studio.rowSelected };
+    if (state.focused) return { ...out, boxShadow: `inset 0 0 0 1px ${studio.accent}` };
+    return out;
+}
+
+// studioCell is one body cell: the column's alignment, mono for machine
+// text, and either one line with an ellipsis or one line that scrolls.
+function studioCell<T>(s: StudioBoxes, c: TerminalTableColumn<T>, elide: boolean): React.CSSProperties {
+    const out: React.CSSProperties = { ...s.td, textAlign: c.align ?? 'left', whiteSpace: 'nowrap' };
+    if (c.width != null) out.width = c.width;
+    if (elide) Object.assign(out, { maxWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' });
+    if (c.mono) Object.assign(out, { fontFamily: studio.mono, fontSize: 13, fontVariantNumeric: 'tabular-nums', color: studio.textMuted });
+    return out;
+}
+
 export function TerminalTable<T>({
     columns,
     rows,
@@ -212,8 +296,12 @@ export function TerminalTable<T>({
     className = '',
     headerClassName,
     footerClassName,
-    dense = true,
+    dense,
     truncate = false,
+    look = 'terminal',
+    framed = true,
+    activeKey,
+    stack = true,
 
     loading = false,
     error = null,
@@ -237,6 +325,9 @@ export function TerminalTable<T>({
 }: TerminalTableProps<T>) {
     const theme = useTheme();
     const idBase = useId();
+    const studioLook = look === 'studio';
+    const tight = dense ?? !studioLook;
+    const active = activeKey === undefined || activeKey === null ? null : String(activeKey);
     // The shift-range anchor is remembered by KEY as well as index: an index
     // alone survives a page change and would then anchor a range on a row the
     // user never clicked.
@@ -395,12 +486,15 @@ export function TerminalTable<T>({
     };
 
     const alignClass = (c: TerminalTableColumn<T>) => (c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : 'text-left');
-    const cellPad = dense ? 'px-2 py-1' : 'px-3 py-2';
-    const headerPad = dense ? 'px-2 py-1.5' : 'px-3 py-2.5';
+    const cellPad = tight ? 'px-2 py-1' : 'px-3 py-2';
+    const headerPad = tight ? 'px-2 py-1.5' : 'px-3 py-2.5';
+    // The studio look's boxes; undefined for the terminal look, so its DOM
+    // is unchanged (no style attribute at all).
+    const s = studioLook ? studioStyles(tight) : null;
     const colSpan = columns.length + (hasSelection ? 1 : 0) + (rowActions ? 1 : 0);
 
     const body = (
-        <table className="w-full font-mono text-xs">
+        <table className={s ? (stack ? 'tux-stack' : undefined) : 'w-full font-mono text-xs'} style={s?.table}>
             {columns.some((c) => c.width) && (
                 <colgroup>
                     {hasSelection && <col style={{ width: 32 }} />}
@@ -410,10 +504,10 @@ export function TerminalTable<T>({
                     {rowActions && <col />}
                 </colgroup>
             )}
-            <thead className={cx(headerClassName ?? theme.bgSecondary, stickyHeader && 'sticky top-0 z-10')}>
+            <thead className={s ? headerClassName : cx(headerClassName ?? theme.bgSecondary, stickyHeader && 'sticky top-0 z-10')} style={s ? { ...s.thead, ...(stickyHeader ? s.sticky : null) } : undefined}>
                 <tr>
                     {hasSelection && (
-                        <th scope="col" className={cx(headerPad, 'w-8')}>
+                        <th scope="col" className={s ? undefined : cx(headerPad, 'w-8')} style={s ? { ...s.th, width: 32 } : undefined}>
                             <TerminalCheckbox
                                 checked={allOnPageSelected}
                                 indeterminate={someOnPageSelected}
@@ -430,14 +524,16 @@ export function TerminalTable<T>({
                             <th
                                 key={c.key}
                                 aria-sort={ariaSort}
-                                className={cx('whitespace-nowrap', headerPad, 'text-[10px] font-normal uppercase tracking-wider', theme.default.text.muted, alignClass(c), c.headerClassName)}
+                                className={s ? c.headerClassName : cx('whitespace-nowrap', headerPad, 'text-[10px] font-normal uppercase tracking-wider', theme.default.text.muted, alignClass(c), c.headerClassName)}
+                                style={s ? { ...s.th, textAlign: c.align ?? 'left' } : undefined}
                             >
                                 {c.sortable && onSortChange ? (
                                     <button
                                         type="button"
                                         onClick={() => toggleSort(c)}
                                         aria-label={`Sort by ${c.label ?? c.key}`}
-                                        className="inline-flex items-center gap-1 uppercase tracking-wider hover:text-midnight-accent-bright"
+                                        className={s ? 'tux-focus' : 'inline-flex items-center gap-1 uppercase tracking-wider hover:text-midnight-accent-bright'}
+                                        style={s ? s.sortButton : undefined}
                                     >
                                         {c.label ?? c.key}
                                         {isSorted && <span aria-hidden="true">{sort!.direction === 'asc' ? '▲' : '▼'}</span>}
@@ -448,14 +544,14 @@ export function TerminalTable<T>({
                             </th>
                         );
                     })}
-                    {rowActions && <th className={headerPad} aria-label="Row actions" />}
+                    {rowActions && <th className={s ? undefined : headerPad} style={s?.th} aria-label="Row actions" />}
                 </tr>
             </thead>
             <tbody className={loading ? 'opacity-50 transition-opacity duration-150' : undefined}>
                 {error != null && (
                     <tr>
-                        <td colSpan={colSpan} className={cx(cellPad, 'text-center')}>
-                            <div className={cx('flex items-center justify-center gap-3 py-2', theme.default.text.danger)}>
+                        <td colSpan={colSpan} className={s ? undefined : cx(cellPad, 'text-center')} style={s?.notice}>
+                            <div className={s ? undefined : cx('flex items-center justify-center gap-3 py-2', theme.default.text.danger)} style={s ? s.error : undefined}>
                                 <span>{error}</span>
                                 {onRetry && (
                                     <TerminalButton size="small" variant="secondary" onClick={onRetry}>retry</TerminalButton>
@@ -466,7 +562,7 @@ export function TerminalTable<T>({
                 )}
                 {error == null && rows.length === 0 && (
                     <tr>
-                        <td colSpan={colSpan} className={cx(dense ? 'px-2 py-2' : 'px-3 py-2', 'italic', theme.default.text.muted)}>{empty}</td>
+                        <td colSpan={colSpan} className={s ? undefined : cx(tight ? 'px-2 py-2' : 'px-3 py-2', 'italic', theme.default.text.muted)} style={s?.notice}>{empty}</td>
                     </tr>
                 )}
                 {error == null && rows.map((row, i) => {
@@ -475,6 +571,7 @@ export function TerminalTable<T>({
                     const selected = hasSelection && selectedSet.has(key);
                     const disabledReason = !selectable ? selectionDisabledReason?.(row) : undefined;
                     const isFocused = focusedIndex === i;
+                    const isActive = active !== null && key === active;
 
                     return (
                         <tr
@@ -486,17 +583,21 @@ export function TerminalTable<T>({
                             }}
                             onClick={onRowClick ? () => onRowClick(row, i) : undefined}
                             aria-selected={hasSelection ? selected : undefined}
-                            className={cx(
-                                'border-t',
-                                theme.border,
-                                onRowClick && `cursor-pointer ${theme.hover}`,
-                                selected && 'bg-midnight-elevated',
-                                isFocused && 'ring-1 ring-inset ring-midnight-accent/50',
-                                rowClassName && rowClassName(row, i),
-                            )}
+                            aria-current={s && isActive ? 'true' : undefined}
+                            className={s
+                                ? cx('tux-row', onRowClick && 'tux-row-click', rowClassName && rowClassName(row, i))
+                                : cx(
+                                    'border-t',
+                                    theme.border,
+                                    onRowClick && `cursor-pointer ${theme.hover}`,
+                                    selected && 'bg-midnight-elevated',
+                                    isFocused && 'ring-1 ring-inset ring-midnight-accent/50',
+                                    rowClassName && rowClassName(row, i),
+                                )}
+                            style={s ? studioRow({ last: i === rows.length - 1, selected, active: isActive, focused: isFocused }) : undefined}
                         >
                             {hasSelection && (
-                                <td className={cellPad} onClick={(e) => e.stopPropagation()} title={disabledReason}>
+                                <td className={s ? undefined : cellPad} style={s?.td} onClick={(e) => e.stopPropagation()} title={disabledReason}>
                                     <TerminalCheckbox
                                         checked={selected}
                                         disabled={!selectable}
@@ -512,21 +613,25 @@ export function TerminalTable<T>({
                                 return (
                                     <td
                                         key={c.key}
+                                        data-label={s ? (c.label ?? c.key) : undefined}
                                         title={elide && isPlainText ? String(rendered) : undefined}
-                                        className={cx(
-                                            elide ? 'max-w-0 truncate' : 'whitespace-nowrap',
-                                            cellPad,
-                                            theme.default.text.secondary,
-                                            alignClass(c),
-                                            c.className,
-                                        )}
+                                        className={s
+                                            ? c.className
+                                            : cx(
+                                                elide ? 'max-w-0 truncate' : 'whitespace-nowrap',
+                                                cellPad,
+                                                theme.default.text.secondary,
+                                                alignClass(c),
+                                                c.className,
+                                            )}
+                                        style={s ? studioCell(s, c, elide) : undefined}
                                     >
                                         {rendered}
                                     </td>
                                 );
                             })}
                             {rowActions && (
-                                <td className={cx('whitespace-nowrap', cellPad, 'text-right')} onClick={(e) => e.stopPropagation()}>
+                                <td className={s ? undefined : cx('whitespace-nowrap', cellPad, 'text-right')} style={s ? { ...s.td, whiteSpace: 'nowrap', textAlign: 'right' } : undefined} onClick={(e) => e.stopPropagation()}>
                                     {rowActions(row, i)}
                                 </td>
                             )}
@@ -549,6 +654,32 @@ export function TerminalTable<T>({
     // No footer → the component IS the scrolling div, exactly as it was before
     // paging existed. Anything else would change the layout of every existing
     // consumer for a feature they don't use.
+    if (s) {
+        const frame: React.CSSProperties = framed ? s.frame : { display: 'flex', flexDirection: 'column', minHeight: 0 };
+        return (
+            <div className={cx('tux-table-box', className)} style={frame}>
+                <ShellStyles />
+                <div {...scrollProps} className={focusable ? 'tux-focus' : undefined} style={{ ...scrollProps.style, minHeight: 0, flex: '1 1 auto', overflow: 'auto' }}>
+                    {body}
+                </div>
+                {hasPaging ? (
+                    <PagingFooter
+                        page={page as number}
+                        pageSize={pageSize as number}
+                        total={total}
+                        hasMore={hasMore}
+                        rowCount={rows.length}
+                        onPageChange={onPageChange as (page: number) => void}
+                        pageSizeOptions={pageSizeOptions}
+                        onPageSizeChange={onPageSizeChange}
+                        className={footerClassName}
+                        studioLook
+                    />
+                ) : null}
+            </div>
+        );
+    }
+
     if (!hasPaging) {
         return (
             <div

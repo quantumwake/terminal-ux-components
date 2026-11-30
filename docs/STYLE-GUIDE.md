@@ -265,7 +265,8 @@ timestamps, code, logs, the brand mark). Hosts load them (Google Fonts or
 | Step | Size / weight | Use |
 |---|---|---|
 | Display | 24 / 600 mono | A StatTile's number |
-| Title | 15 / 600 | A page title, the product name |
+| Page title | 22 / 600 | A page's title (`PageHeader`); 28–32 for a centred welcome |
+| Title | 15 / 600 | The product name (17 in the large top bar), a dialog's title |
 | Heading | 13 / 600 | A panel's title |
 | Body | 13 / 400 | Menu items, table cells, most text |
 | Small | 12 / 400 | Captions, the status bar, window titles (600) |
@@ -273,6 +274,22 @@ timestamps, code, logs, the brand mark). Hosts load them (Google Fonts or
 
 Line height 1.4 for UI, 1.5–1.6 for prose and logs. Numbers in tables are
 mono so columns line up.
+
+**Host setup.** The `Terminal*` components take their family from the
+host's Tailwind (`font-ibm-plex`) and the page's body. A console is Sans:
+
+```js
+// tailwind.config.js
+fontFamily: { sans: ['IBM Plex Sans', 'system-ui', 'sans-serif'], 'ibm-plex': ['IBM Plex Sans', 'sans-serif'], mono: ['IBM Plex Mono', 'monospace'] }
+```
+
+```css
+body { font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; }
+```
+
+and uses `font-mono` (or `studio.mono`) only for machine text. A body set
+in Plex Mono makes every label, button and sentence monospace: the
+"terminal" look the App v2 screens replaced.
 
 ## Spacing
 
@@ -297,6 +314,43 @@ on a raw `borderRadius` in a Studio component.
 | 8 | Panels, menus, windows |
 | 12–14 | Board cards, dialogs |
 | `50%` | Dots and avatars |
+
+## Tables and lists
+
+What a person scans: members, namespaces, invitations, keys. Each item has
+to read as its own thing at a glance, so rows get room and a step of
+depth, never only a hairline in a dense mono grid.
+
+- **A table** (columns to compare: role, kind, counts, dates) is
+  `TerminalTable look="studio"`: a framed `panel`, a header band on `card`
+  in 12px `textFaint` (sentence case, not uppercase), 14px Sans rows at
+  12 × 16px padding with a `rule` between them. Hover steps a clickable row
+  to `rowSelected`; the row open in an inspector (`activeKey`) sits on
+  `selected` with a 3px accent bar and `aria-current`. Ids, sizes and
+  counts are `mono` columns (tabular figures). A person's cell is their
+  name over their email (mono, `textFaint`), with a `PersonBadge`.
+- **A list** (things to open, one line each: organizations, namespaces,
+  sessions) is `ListRow`s stacked 8px apart (`ListRows`): each row a `card`
+  step on what it sits on, a leading badge or icon, a title (mono for a
+  handle), a `textFaint` line under it, a note at the right. Server-paged,
+  `TerminalPagedList look="studio"` lays the rows out the same way.
+- **Nothing to show** is an `EmptyState`: what would be here and the one
+  action, in a dashed outline. "No rows" in italics is not an empty state.
+- `dense` (8 × 12px) is for a table inside a window or an inspector, not
+  for a page.
+
+The terminal look (the default for `TerminalTable` and
+`TerminalPagedList`) stays for the hosts that have it; a new screen uses
+the studio look.
+
+## Page structure
+
+A page opens with a `PageHeader`: its title (22/600), one sentence on what
+the page is for (`textFaint`), and the page's actions at the right (the
+primary one filled, the rest secondary); narrow, the actions drop under
+the text. The content follows on the `ground`, 24px from the edges: a
+table, a list, or a PanelGrid of ContentPanels and StatTiles. Labels and
+buttons are sentence case ("Invite a person", not "invite a person").
 
 ## Elevation
 
@@ -408,9 +462,9 @@ phone when it is that narrow.
 | Component | Props (summary) |
 |---|---|
 | `AppShell` | `top`, `side`, `status`, `children`; `sideCollapsed` / `defaultSideCollapsed` / `onSideCollapsedChange`; `sideWidth` (232), `sideCollapsedWidth` (56), `narrowAt` (760), `height` ('100%'), `contentLabel`, `contentPadding`. `useAppShell()` → `{ sideCollapsed, setSideCollapsed, narrow, drawerOpen, setDrawerOpen, toggleSide, hasSide }` |
-| `TopMenu` | `brand { mark, name, href }`, `organization`, `organizations` (names or `{ id, label, hint }`), `onOrganization(id)`, `organizationAction { label, onClick }`, `lead`, `items [{ id, label, icon, href, disabled }]`, `current`, `onNavigate(id, event)`, `trailing`, `menuButton`, `compact`, `label` |
+| `TopMenu` | `brand { mark, name, href }`, `organization`, `organizations` (names or `{ id, label, hint }`), `onOrganization(id)`, `organizationAction { label, onClick }`, `lead`, `items [{ id, label, icon, href, disabled }]`, `current`, `onNavigate(id, event)`, `trailing`, `person { name, role, initials, onClick, title }`, `menuButton`, `compact`, `size` ('compact'\|'default'\|'large'), `label` |
 | `CommandSearch` | `items [{ id, label, hint, icon, group, keywords, href, onSelect }]` (filtered here), `sources [{ id, label, search(query, signal), minQuery }]` (async, each its own section), `onSelect(item)`, `placeholder`, `label`, `debounceMs` (150), `maxPerSection` (8), `shortcut` ('/'), `emptyText`. A combobox: arrows move, Enter chooses, Escape closes then clears. Made for `SideMenu`'s `header` |
-| `SideMenu` | `groups [{ id, label, items [{ id, label, icon, href, badge, disabled }], collapsible, defaultCollapsed }]`, `current`, `onSelect(id, item, event)`, `collapsed`, `header`, `footer`, `collapseToggle`, `label` |
+| `SideMenu` | `groups [{ id, label, items [{ id, label, icon, href, badge, description, disabled }], collapsible, defaultCollapsed }]`, `current`, `onSelect(id, item, event)`, `collapsed`, `header`, `footer`, `collapseToggle`, `label` |
 | `StatusBar` | `connection { state: connected\|connecting\|disconnected\|error, label, title, onClick }`, `org`, `user`, `theme`, `version`, `segments [{ id, label, value, tone, icon, title, onClick, align, optional }]`, `label` |
 | `ContentPanel` | `title`, `subtitle`, `actions`, `toolbar`, `footer`, `tone` ('panel'\|'card'), `outlined`, `padding` (14), `span` (1–12), `rowSpan`, `height`, `level` (2–4). Under 480px of panel width the actions move below the title and subtitle |
 | `StatTile` | `label`, `value` (24/600 mono), `unit`, `delta { value, direction: up\|down\|flat, tone: neutral\|success\|warning\|danger, period }`, `note`, `onClick` (the tile becomes one button), `span` (3), `title` |
@@ -421,6 +475,30 @@ phone when it is that narrow.
 | `ThemeSwitch` | `variant` ('swatch'\|'label'), `placement` ('below'\|'above'; flips when only the other side has room), `align` ('start'\|'end'), `onChange(id)`, `menuFooter`, `label`, `options` (when used without the provider). The menu is drawn fixed on `<body>` and kept inside the viewport (`placeMenu`), scrolling when the window is short |
 | `ThemeScope` | `themeId`, `paint` (true) |
 | `ThemeProvider` | existing `theme`, plus `choice` (true or `{ themes, themeId, defaultThemeId, onChange, storageKey, allowSystem, target }`) and `themeStyles` |
+| `PageHeader` | `title`, `description`, `eyebrow`, `actions`, `level` (1), `padding` ('20px 24px 8px'). Actions drop under the text below 560px of its own width |
+| `ListRow` | `leading`, `title`, `titleMono`, `subtitle`, `meta`, `trailing` (controls, outside the row's button), `onClick` (the body becomes one button), `active` (aria-current, `selected` + accent bar), `disabled`, `tone` ('card'\|'panel'), `dense`, `ariaLabel`, `tooltip`. `ListRows`: `gap` (8), `padding`, `label` (makes it a list) |
+| `EmptyState` | `title`, `description`, `icon`, `action`, `plain` (no outline), `padding` |
+| `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look |
+
+Changes to existing components (0.19.0), all opt-in; every default draws
+as before:
+
+- `TerminalTable` and `TerminalPagedList` take `look="studio"` ("Tables
+  and lists").
+- `TopMenu` takes `size` ('compact'\|'default'\|'large'; large is the
+  App v2 header: 64px, a 28px mark and a 17px name, a bordered organization
+  chip, a hairline under it) and `person` (`{ name, role, initials,
+  onClick, title }`: initials on the person tint, then "Name · Role";
+  initials only when narrow). `compact` still works.
+- `SideMenu` items take `description`, a second line under the label (the
+  App v2 organization nav).
+- `TerminalTabViewSection` takes `look="studio"`: Sans section headers
+  without the `#` / `##` markers (a 14/600 title on a `card` band at the
+  top level, a small uppercase label below it), for inspectors.
+- `TerminalTable` studio rows stack below 600px of the table's own width
+  (`stack`, default true): the first column heads each item, the others
+  become "label  value" lines.
+- New `PageHeader`, `ListRow`, `ListRows`, `EmptyState`.
 
 Changes to existing components (0.18.0):
 
@@ -461,7 +539,9 @@ Panel stays the board card and ContentPanel is the page region.
 | Put create/edit/delete in a dialog | Edit in place in a table row with no confirmation |
 | Dot + word for a state | A red row with no text |
 | `radius(8)` | `borderRadius: 8` |
-| Mono for ids, sizes, timestamps | Mono for sentences |
+| Mono for ids, sizes, timestamps | Mono for sentences, labels or buttons |
+| Rows with room and a step of depth (`look="studio"`, `ListRow`) | A dense mono grid where rows run together |
+| An `EmptyState` with the one action | "no rows" in italics |
 | Add the missing prop to this library | Wrap a library component in app CSS overrides or portals |
 | A ninth series → "Other" | Generate a new hue |
 | `try { localStorage… } catch {}` | Assume storage exists |
