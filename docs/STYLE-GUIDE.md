@@ -480,6 +480,12 @@ phone when it is that narrow.
 | `EmptyState` | `title`, `description`, `icon`, `action`, `plain` (no outline), `padding` |
 | `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look |
 
+Changes to existing components (0.19.1), opt-in:
+
+- `TerminalSelect` options take `disabled` (shown, not choosable: a choice
+  that is coming, or not allowed here) and `hint` (drawn after the label as
+  "label — hint", to say why).
+
 Changes to existing components (0.19.0), all opt-in; every default draws
 as before:
 
