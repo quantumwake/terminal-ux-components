@@ -1,6 +1,6 @@
 {
   "name": "@quantumwake/terminal-ux-components",
-  "version": "0.15.0",
+  "version": "0.17.0",
   "description": "Terminal-style React UX components for the Alethic ISM apps.",
   "license": "MIT",
   "author": "QuantumWake",
@@ -34,6 +34,7 @@
   },
   "files": [
     "dist",
+    "docs/STYLE-GUIDE.md",
     "README.md",
     "LICENSE"
   ],

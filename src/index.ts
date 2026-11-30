@@ -1,6 +1,47 @@
 // Theme plumbing
-export { ThemeProvider, useTheme, defaultTheme, studio, studioDark, studioThemeVars, varName, radius } from './theme';
+export { ThemeProvider, ThemeStyles, useTheme, defaultTheme, studio, studioDark, studioThemeVars, varName, radius } from './theme';
 export type { Theme, ThemeProviderProps, StudioTokens, StudioPalette } from './theme';
+
+// Named themes and the theme choice (docs/STYLE-GUIDE.md, "Themes")
+export {
+    THEMES,
+    DEFAULT_THEME_ID,
+    DEFAULT_LIGHT_THEME_ID,
+    SYSTEM_THEME_ID,
+    DEFAULT_THEME_STORAGE_KEY,
+    findTheme,
+    themeVars,
+    midnightVars,
+    themeStylesheet,
+    useThemeChoice,
+    useThemeChoiceState,
+    readStoredTheme,
+    writeStoredTheme,
+    validChoice,
+} from './theme';
+export type { ThemeDefinition, ThemeScheme, MidnightPalette, ThemeStylesheetOptions, ThemeChoice, ThemeChoiceOptions } from './theme';
+
+// Console shell (docs/STYLE-GUIDE.md, "Layout regions")
+export { AppShell, useAppShell } from './components/AppShell';
+export type { AppShellProps, AppShellContextValue } from './components/AppShell';
+export { TopMenu } from './components/TopMenu';
+export type { TopMenuProps, TopMenuItem, TopMenuOrganization } from './components/TopMenu';
+export { SideMenu } from './components/SideMenu';
+export type { SideMenuProps, SideMenuGroup, SideMenuItem } from './components/SideMenu';
+export { StatusBar } from './components/StatusBar';
+export type { StatusBarProps, StatusSegment, StatusTone, ConnectionState } from './components/StatusBar';
+export { ContentPanel, PanelGrid } from './components/ContentPanel';
+export type { ContentPanelProps, PanelGridProps } from './components/ContentPanel';
+export { Window, WindowManager, useWindowManager, clampRect, fitRect, openingRect, resizeRect } from './components/Window';
+export type { WindowProps, WindowManagerProps, WindowManagerApi, WindowRect, OpeningRect } from './components/Window';
+export { StatTile } from './components/StatTile';
+export { CommandSearch, matchesQuery } from './components/CommandSearch';
+export type { CommandSearchProps, CommandItem, CommandSource } from './components/CommandSearch';
+export type { StatTileProps, StatTileDelta } from './components/StatTile';
+export { ThemeSwitch } from './components/ThemeSwitch';
+export type { ThemeSwitchProps } from './components/ThemeSwitch';
+export { ThemeScope } from './components/ThemeScope';
+export type { ThemeScopeProps } from './components/ThemeScope';
 
 // Leaf primitives
 export { TerminalButton } from './components/TerminalButton';
