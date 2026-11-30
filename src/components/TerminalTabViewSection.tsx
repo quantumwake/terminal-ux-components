@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useTheme } from '../theme';
+import { studio } from '../theme/studio';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
 export interface TerminalTabViewSectionItem {
@@ -22,6 +23,13 @@ export interface TerminalTabViewSectionProps {
     count?: number;
     /** Rendered after the items, e.g. a "show more" row. */
     footer?: React.ReactNode;
+    /**
+     * 'terminal' (default, unchanged): mono headers with '#' / '##' / '-'
+     * markers. 'studio': the App v2 inspector — Sans, no markers; the top
+     * level a 14/600 title on a `card` band, deeper levels a small
+     * uppercase label (style guide, "Typography"), a `rule` under each.
+     */
+    look?: 'terminal' | 'studio';
 }
 
 export const TerminalTabViewSection: React.FC<TerminalTabViewSectionProps> = ({
@@ -34,6 +42,7 @@ export const TerminalTabViewSection: React.FC<TerminalTabViewSectionProps> = ({
     onToggle,
     count,
     footer,
+    look = 'terminal',
 }) => {
     const level = depth ?? (sub ? 2 : 0);
     const [internalCollapsed, setInternalCollapsed] = useState(defaultCollapsed);
@@ -75,6 +84,40 @@ export const TerminalTabViewSection: React.FC<TerminalTabViewSectionProps> = ({
                 };
         }
     })();
+
+    if (look === 'studio') {
+        const top = level === 0;
+        const text: React.CSSProperties = top
+            ? { fontSize: 14, fontWeight: 600, color: studio.text }
+            : { fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: studio.textQuiet };
+        return (
+            <div style={{ display: 'flex', flexDirection: 'column', width: '100%', fontFamily: studio.font }}>
+                <button
+                    type="button"
+                    onClick={handleToggle}
+                    aria-expanded={!isCollapsed}
+                    className="tux-focus"
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, width: '100%', padding: top ? '12px 16px' : '14px 16px 6px', border: 0, borderBottom: top ? `1px solid ${studio.line}` : 0, background: top ? studio.card : 'transparent', font: 'inherit', textAlign: 'left', cursor: 'pointer' }}
+                >
+                    <span style={{ display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0 }}>
+                        <span style={{ ...text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+                        {count !== undefined && <span style={{ fontFamily: studio.mono, fontSize: 12, color: studio.textFaint }}>{count}</span>}
+                    </span>
+                    <span aria-hidden="true" style={{ display: 'inline-flex', color: studio.textFaint, flex: 'none' }}>
+                        {isCollapsed ? <ChevronRight className="w-3.5 h-3.5" style={{ width: 14, height: 14 }} /> : <ChevronDown className="w-3.5 h-3.5" style={{ width: 14, height: 14 }} />}
+                    </span>
+                </button>
+                {!isCollapsed && (
+                    <div style={{ padding: top ? '4px 0 8px' : '0 0 8px', overflow: 'visible' }}>
+                        {Object.entries(items).map(([key, sub]) => (
+                            <div key={key} style={{ overflow: 'visible' }}>{sub.content}</div>
+                        ))}
+                        {footer}
+                    </div>
+                )}
+            </div>
+        );
+    }
 
     return (
         <>

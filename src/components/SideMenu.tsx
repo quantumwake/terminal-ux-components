@@ -25,6 +25,11 @@ export interface SideMenuItem {
     href?: string;
     /** A count or a word at the right end (a dot when collapsed). */
     badge?: React.ReactNode;
+    /**
+     * A second line under the label (App v2's organization nav: "4 people ·
+     * 1 waiting to join"). Hidden when collapsed; the item grows to two lines.
+     */
+    description?: React.ReactNode;
     disabled?: boolean;
 }
 
@@ -166,7 +171,10 @@ const GroupHeading: React.FC<{ id: string; label: string; collapsible: boolean; 
     );
 };
 
+const ellipsis: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+
 const MenuItem: React.FC<{ item: SideMenuItem; active: boolean; iconsOnly: boolean; onChoose: (item: SideMenuItem, event: React.MouseEvent) => void }> = ({ item, active, iconsOnly, onChoose }) => {
+    const described = !iconsOnly && item.description !== undefined && item.description !== null && item.description !== '';
     const style: React.CSSProperties = {
         position: 'relative',
         display: 'flex',
@@ -174,8 +182,8 @@ const MenuItem: React.FC<{ item: SideMenuItem; active: boolean; iconsOnly: boole
         gap: 10,
         width: '100%',
         boxSizing: 'border-box',
-        minHeight: 32,
-        padding: iconsOnly ? '0' : '0 10px',
+        minHeight: described ? 48 : 32,
+        padding: iconsOnly ? '0' : described ? '7px 10px' : '0 10px',
         justifyContent: iconsOnly ? 'center' : 'flex-start',
         border: 0,
         borderRadius: radius(6),
@@ -186,7 +194,7 @@ const MenuItem: React.FC<{ item: SideMenuItem; active: boolean; iconsOnly: boole
         color: active ? studio.text : studio.textMuted,
         font: 'inherit',
         fontSize: 13,
-        fontWeight: active ? 500 : 400,
+        fontWeight: active || described ? 500 : 400,
         textAlign: 'left',
         textDecoration: 'none',
         cursor: item.disabled ? 'default' : 'pointer',
@@ -200,7 +208,12 @@ const MenuItem: React.FC<{ item: SideMenuItem; active: boolean; iconsOnly: boole
                     {icon}
                 </span>
             ) : null}
-            {iconsOnly ? null : <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>}
+            {iconsOnly ? null : described ? (
+                <span style={{ display: 'flex', flexDirection: 'column', gap: 1, flex: '1 1 auto', minWidth: 0 }}>
+                    <span style={ellipsis}>{item.label}</span>
+                    <span style={{ ...ellipsis, fontSize: 12, fontWeight: 400, color: active ? studio.textMuted : studio.textFaint }}>{item.description}</span>
+                </span>
+            ) : <span style={{ flex: '1 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.label}</span>}
             {item.badge !== undefined && item.badge !== null ? <Badge collapsed={iconsOnly}>{item.badge}</Badge> : null}
         </>
     );

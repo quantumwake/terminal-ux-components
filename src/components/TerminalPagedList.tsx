@@ -11,6 +11,8 @@ import React, { ReactNode, useCallback, useEffect, useState } from 'react';
 import { useTheme } from '../theme';
 import { TerminalInput } from './TerminalInput';
 import { TerminalButton } from './TerminalButton';
+import { studio } from '../theme/studio';
+import { EmptyState } from './EmptyState';
 
 export interface PagedResult<T> {
     items: T[];
@@ -93,6 +95,13 @@ export interface TerminalPagedListProps<T> {
     capNotice?: (count: number) => ReactNode;
     moreLabel?: string;
     className?: string;
+    /**
+     * 'terminal' (default, unchanged): rows flush, one after another.
+     * 'studio': the App v2 list (style guide, "Tables and lists"): rows
+     * (ListRow) stacked 8px apart with 12px round them, Sans captions, and
+     * an EmptyState when there is nothing.
+     */
+    look?: 'terminal' | 'studio';
 }
 
 export function TerminalPagedList<T>({
@@ -105,8 +114,12 @@ export function TerminalPagedList<T>({
     capNotice = (n) => `showing the first ${n.toLocaleString()} — refine the search`,
     moreLabel = 'more',
     className = '',
+    look = 'terminal',
 }: TerminalPagedListProps<T>) {
     const theme = useTheme();
+    if (look === 'studio') {
+        return <StudioPagedList page={page} renderRow={renderRow} rowKey={rowKey} search={search} header={header} empty={empty} capNotice={capNotice} moreLabel={moreLabel} className={className} />;
+    }
     const muted = `text-[11px] leading-relaxed ${theme.default.text.muted}`;
     const searching = !!(search && search.value);
     const emptyNode = typeof empty === 'function' ? empty(searching) : empty;
@@ -148,3 +161,39 @@ export function TerminalPagedList<T>({
 }
 
 export default TerminalPagedList;
+
+// StudioPagedList is TerminalPagedList's studio look: the same parts, laid
+// out as App v2 lists them.
+function StudioPagedList<T>({ page, renderRow, rowKey, search, header, empty, capNotice, moreLabel, className }: TerminalPagedListProps<T>) {
+    const searching = !!(search && search.value);
+    const emptyNode = typeof empty === 'function' ? empty(searching) : empty;
+    const caption: React.CSSProperties = { padding: '0 12px', fontSize: 12, lineHeight: 1.5, color: studio.textFaint, fontFamily: studio.font };
+    return (
+        <div className={`flex h-full min-h-0 flex-col ${className ?? ''}`} style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, gap: 10, paddingTop: 12, fontFamily: studio.font }}>
+            {header ? <div style={caption}>{header}</div> : null}
+            {search ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 12px' }}>
+                    <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+                        <TerminalInput size="small" placeholder={search.placeholder || 'Search'} value={search.value} onChange={(e) => search.onChange(e.target.value)} />
+                    </div>
+                    {search.trailing}
+                </div>
+            ) : null}
+            <div style={{ flex: '1 1 auto', minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 8, padding: '0 12px 12px' }}>
+                {page.rows.length === 0 ? (
+                    page.busy ? <div style={{ ...caption, padding: 0 }}>Loading…</div> : typeof emptyNode === 'string' ? <EmptyState title={emptyNode} /> : emptyNode
+                ) : (
+                    page.rows.map((row, i) => <React.Fragment key={rowKey(row, i)}>{renderRow(row, i)}</React.Fragment>)
+                )}
+                {page.capped && capNotice ? <div style={{ ...caption, padding: 0 }}>{capNotice(page.rows.length)}</div> : null}
+                {!page.done ? (
+                    <div>
+                        <TerminalButton size="small" variant="ghost" disabled={page.busy} onClick={page.more}>
+                            {page.busy ? 'Loading…' : moreLabel}
+                        </TerminalButton>
+                    </div>
+                ) : null}
+            </div>
+        </div>
+    );
+}

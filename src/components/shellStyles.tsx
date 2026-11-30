@@ -23,6 +23,25 @@ export const SHELL_CSS = `
 .tux-action-arrow{display:inline-block;transition:transform .12s ease-out}
 .tux-action-card:hover:not(:disabled) .tux-action-arrow{transform:translateX(3px)}
 @media (prefers-reduced-motion:reduce){.tux-action-arrow{transition:none}}
+.tux-table-box{container-type:inline-size;container-name:tuxtable}
+@container tuxtable (max-width:600px){
+.tux-stack thead{display:none}
+.tux-stack,.tux-stack tbody,.tux-stack tr,.tux-stack td{display:block;width:auto!important}
+.tux-stack tr{padding:12px 14px}
+.tux-stack td{padding:2px 0!important;max-width:none!important;overflow:visible!important;text-align:left!important;white-space:normal!important}
+.tux-stack td:first-child{padding-bottom:8px!important}
+.tux-stack td[data-label]:not(:first-child){display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
+.tux-stack td[data-label]:not(:first-child)::before{content:attr(data-label);flex:none;color:var(--studio-text-faint,#a39a90);font-family:"IBM Plex Sans",sans-serif;font-size:12px}
+.tux-stack td[data-label=""]{justify-content:flex-end}
+}
+.tux-row-click{cursor:pointer}
+.tux-row-click:hover{background:var(--studio-row-selected,#221d19)}
+.tux-list-row{transition:background-color .12s ease-out,box-shadow .12s ease-out}
+.tux-list-row-click:hover:not(:disabled){background:var(--studio-selected,#2b2520)!important;box-shadow:inset 0 0 0 1px var(--studio-dashed,#3a342e)!important}
+.tux-list-row-click[aria-current="true"]:hover{box-shadow:inset 3px 0 0 var(--studio-accent,#e8743b),inset 0 0 0 1px var(--studio-dashed,#3a342e)!important}
+@media (prefers-reduced-motion:reduce){.tux-list-row{transition:none}}
+.tux-page-head{container-type:inline-size;container-name:tuxpagehead}
+@container tuxpagehead (max-width:560px){.tux-page-row{flex-direction:column;align-items:stretch!important}.tux-page-actions{justify-content:flex-start!important}}
 .tux-topnav{scrollbar-width:none}
 .tux-topnav::-webkit-scrollbar{display:none}
 @keyframes tux-pulse{0%,100%{opacity:1}50%{opacity:.45}}
