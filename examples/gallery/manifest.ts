@@ -42,6 +42,11 @@ export const MANIFEST: Record<string, ExampleMeta> = {
         group: 'Forms and data',
         layout: 'full',
     },
+    'code-snippets': {
+        title: 'Code snippets',
+        description: 'CodeSnippets: one task in four forms (CLI, Python, Go, curl), with tabs that wrap, a code well and a copy button.',
+        group: 'Forms and data',
+    },
     'transfer-list': {
         title: 'Transfer list',
         description: 'TerminalTransferList over a paged, filtered source of 240 rows: selection that survives paging, add page, and an async "add all matching".',

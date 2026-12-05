@@ -144,6 +144,8 @@ export { TerminalSelect } from './components/TerminalSelect';
 export type { TerminalSelectProps, TerminalSelectOption } from './components/TerminalSelect';
 export { TerminalSecretReveal } from './components/TerminalSecretReveal';
 export type { TerminalSecretRevealProps } from './components/TerminalSecretReveal';
+export { CodeSnippets } from './components/CodeSnippets';
+export type { CodeSnippetsProps, CodeSnippet } from './components/CodeSnippets';
 export { TerminalTabView } from './components/TerminalTabView';
 export type { TerminalTabViewProps, TerminalTabViewTab } from './components/TerminalTabView';
 export { TerminalPagedList, usePagedList } from './components/TerminalPagedList';

@@ -312,6 +312,30 @@ const full = useFullscreen();
   resolve to whether it worked and never throw, so the host can fall back
   to its own full-window layout when they resolve false.
 
+## `CodeSnippets`
+
+One task written several ways, one tab each, with a copy button for the
+tab in view. Use it for "how do I connect" panels.
+
+```tsx
+<CodeSnippets label="Connect" snippets={[
+  { id: 'cli', label: 'statefs CLI', code: "statefs login --api-key --directory https://directory.example.com", note: 'Paste the key when asked.' },
+  { id: 'python', label: 'Python', code: 'from statefs_client import Client\nclient = Client("https://directory.example.com")' },
+]} />
+```
+
+- Top to bottom: the tab strip, the code well (the `terminal` surface), then
+  the tab's `note` on the left and **Copy** on the right. The strip wraps at
+  phone width; a long line scrolls inside the well, not the page.
+- `value` and `onChange` make it controlled; without `value` the first tab
+  opens. An unknown `value` falls back to the first tab.
+- Arrow keys, Home and End move along the strip (the WAI-ARIA tabs pattern).
+- Copy writes `code` exactly. Where the clipboard is refused (an insecure
+  context) it selects the code instead.
+- One snippet draws no tab strip; none draws nothing.
+- The host owns the text. A snippet may hold a secret the host shows once;
+  the component stores and logs nothing.
+
 ## `TerminalDialog` and `TerminalDialogConfirmation`
 
 Both are built on `@headlessui/react`'s `Dialog` (focus trap, Escape and
