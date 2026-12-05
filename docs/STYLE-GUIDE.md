@@ -480,6 +480,28 @@ phone when it is that narrow.
 | `EmptyState` | `title`, `description`, `icon`, `action`, `plain` (no outline), `padding` |
 | `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look |
 
+Changes to existing components (0.20.0): form rows line up.
+
+- `TerminalToggle` takes `description`: one line of help under the label,
+  in the label's column. The switch stays level with the label's first
+  line, at the right edge. Stack toggles in one column and every switch
+  stands in one vertical line. Do not put help text in a separate element
+  beside or under the toggle.
+- `TerminalToggle`: a click on the label flips the switch. The switch has
+  `type="button"`, takes its accessible name from the label (or
+  `aria-label` when there is no label), and its description from
+  `description`. `label` takes any node.
+- `TerminalSelect` is the height of a `TerminalInput` of the same size, on
+  the same background, and its text starts at the input's text edge. A
+  select and an input in one form (or one row) line up. Before, a default
+  select was 4px shorter and one step darker.
+- `TerminalTagField` is 42px tall with a 12px inset: the height of a
+  default `TerminalInput`.
+- `TerminalSecretReveal` stacks: the label, the value on its own
+  full-width line, the note, then copy and done at the right. Before, the
+  value, copy and done shared one line, and a long key wrapped beside the
+  buttons.
+
 Changes to existing components (0.19.1), opt-in:
 
 - `TerminalSelect` options take `disabled` (shown, not choosable: a choice
@@ -551,6 +573,7 @@ Panel stays the board card and ContentPanel is the page region.
 | Add the missing prop to this library | Wrap a library component in app CSS overrides or portals |
 | A ninth series → "Other" | Generate a new hue |
 | `try { localStorage… } catch {}` | Assume storage exists |
+| Stack settings one per row: `TerminalToggle` with `label` and `description`, switches in one column | Wrap toggles side by side, or put their help in a span with its own indent |
 
 ## Seeing it
 
