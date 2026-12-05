@@ -14,7 +14,7 @@ export type Theme = Record<string, any>;
 
 // The context default is the full midnight theme — NOT {} — so a component
 // rendered without a <ThemeProvider> still resolves every `theme.*` path it
-// reads (no crashes) and looks like midnight. See docs/THEME_AND_COMPONENT_AUDIT.md.
+// reads (no crashes) and looks like midnight.
 const ThemeContext = createContext<Theme>(defaultTheme);
 
 export interface ThemeProviderProps {

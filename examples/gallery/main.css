@@ -1,0 +1,15 @@
+html,
+body,
+#gallery {
+    height: 100%;
+}
+body {
+    margin: 0;
+    background: var(--studio-ground, #0f0e0d);
+    color: var(--studio-text, #ece6df);
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-size: 14px;
+}
+button {
+    font: inherit;
+}

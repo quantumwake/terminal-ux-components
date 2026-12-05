@@ -29,3 +29,45 @@ jobs:
 
       - name: Verify package contents
         run: npm pack --dry-run 2>&1
+
+  # Publishes the line coverage as a shields.io endpoint JSON on the orphan
+  # `badges` branch; the README's coverage badge reads it from there.
+  coverage:
+    name: Coverage badge
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: lint-and-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+      - run: npm run coverage
+
+      - name: Write coverage.json
+        run: |
+          node -e '
+            const pct = require("./coverage/coverage-summary.json").total.lines.pct;
+            const color = pct >= 90 ? "brightgreen" : pct >= 80 ? "green" : pct >= 70 ? "yellowgreen" : pct >= 60 ? "yellow" : "orange";
+            const badge = { schemaVersion: 1, label: "coverage", message: `${Math.round(pct)}%`, color };
+            const dir = process.env.RUNNER_TEMP + "/badges";
+            require("fs").mkdirSync(dir, { recursive: true });
+            require("fs").writeFileSync(dir + "/coverage.json", JSON.stringify(badge) + "\n");
+            console.log(badge);
+          '
+
+      - name: Push to the badges branch
+        run: |
+          cd "$RUNNER_TEMP/badges"
+          git init -q -b badges
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coverage.json
+          git commit -q -m "coverage badge for ${GITHUB_SHA::7}"
+          git push --force "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" badges:badges
