@@ -372,6 +372,7 @@ and the shell components' props are summarised in the
 | `TerminalSlider` **TW** | Range slider with an editable value box and a unit. |
 | `TerminalFileUpload` / `TerminalFileInput` **TW** | Drop zone / plain file picker. |
 | `TerminalSecretReveal` **TW** | A show-once secret with copy and done. |
+| `CodeSnippets` | One task written several ways (CLI, Python, Go, curl): tabs, a code well and a copy button. |
 | `TerminalInfoButton` **TW** | An info icon with a tooltip. |
 | `TerminalMeter` **TW** | A ratio as a bar, with threshold and caption. |
 | `TerminalCursor` **TW** | A blinking terminal cursor. |
