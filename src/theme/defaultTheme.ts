@@ -5,11 +5,11 @@ import type { Theme } from './ThemeProvider';
 // `theme.*` uniformly and "no provider" simply means midnight (no crashes, no
 // hardcoded-vs-themed inconsistency).
 //
-// Values are lifted from the canonical host theme
-// (alethic-ism-ui-enterprise/src/themes/midnightlab.js + components/input.js) so
-// provider-less rendering matches the studio. Only the keys components actually
-// dereference are included (see docs/THEME_AND_COMPONENT_AUDIT.md). Hosts still
-// override the whole thing via <ThemeProvider theme={…}>.
+// The values are the midnight palette's Tailwind classes, so a host whose
+// Tailwind maps `midnight-*` (to the --m-* variables, or to literal colours)
+// renders correctly without a provider. Only the keys components actually
+// dereference are included. Hosts still override the whole thing via
+// <ThemeProvider theme={…}>.
 export const defaultTheme: Theme = {
     bg: 'bg-midnight-base',
     bgSecondary: 'bg-midnight-surface',

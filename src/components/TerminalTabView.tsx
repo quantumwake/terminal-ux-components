@@ -1,8 +1,7 @@
 // TerminalTabView.tsx — the WORK-AREA tab view: a set of named tabs (each
 // with its own content) and a tab strip at the bottom (or top), the way
-// the ISM studio frames its workspaces. Promoted from the enterprise
-// app's local copy so every host composes the same shell; the store
-// coupling is gone — the active tab is controlled by the host
+// a studio frames its workspaces. Every host composes the same shell;
+// there is no store coupling — the active tab is controlled by the host
 // (`activeTab` + `onTabSelect`) or kept internally when omitted.
 import React, { ReactNode, useEffect, useState } from 'react';
 import { X } from 'lucide-react';
