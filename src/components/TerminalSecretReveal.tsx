@@ -41,11 +41,15 @@ export const TerminalSecretReveal: React.FC<TerminalSecretRevealProps> = ({
         }
     };
 
+    // The value takes its own full-width line (a long key wraps there, not
+    // beside the buttons), the note follows it, and copy and done close the
+    // box at the right, where every dialog keeps its actions.
     return (
-        <div className={`border ${theme.border} ${theme.bgSecondary} p-3 ${className}`}>
-            <div className={`mb-1 text-[10px] uppercase tracking-wider ${theme.textAccent}`}>{label}</div>
-            <div className="flex items-center gap-2">
-                <code className={`flex-1 select-all break-all font-mono text-[11px] ${theme.default.text.primary}`}>{value}</code>
+        <div className={`flex flex-col gap-2 border ${theme.border} ${theme.bgSecondary} p-3 ${className}`}>
+            <div className={`text-[10px] uppercase tracking-wider ${theme.textAccent}`}>{label}</div>
+            <code className={`block select-all break-all font-mono text-xs leading-relaxed ${theme.default.text.primary}`}>{value}</code>
+            {note && <div className={`text-[11px] leading-relaxed ${theme.default.text.muted}`}>{note}</div>}
+            <div className="flex items-center justify-end gap-2">
                 <button
                     type="button"
                     onClick={copy}
@@ -65,7 +69,6 @@ export const TerminalSecretReveal: React.FC<TerminalSecretRevealProps> = ({
                     </button>
                 )}
             </div>
-            {note && <div className={`mt-2 text-[11px] leading-relaxed ${theme.default.text.muted}`}>{note}</div>}
         </div>
     );
 };

@@ -80,8 +80,9 @@ export const TerminalTagField: React.FC<TerminalTagFieldProps> = ({
 
     return (
         <div ref={containerRef} className={`relative ${className}`}>
-            <div className="flex items-center gap-1 flex-wrap p-1.5 bg-midnight-surface border border-midnight-border min-h-[36px]">
-                {icon || <Tag className="w-4 h-4 text-midnight-text-muted ml-1" />}
+            {/* 42px tall and 12px in: the height and inset of a default TerminalInput, so a form's fields line up. */}
+            <div className="flex items-center gap-1.5 flex-wrap px-3 py-1.5 bg-midnight-surface border border-midnight-border min-h-[42px]">
+                {icon || <Tag className="w-4 h-4 text-midnight-text-muted" />}
                 {selectedTags.map((tag) => (
                     <span
                         key={tag}

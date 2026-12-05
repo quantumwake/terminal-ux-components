@@ -37,10 +37,14 @@ export const TerminalSelect: React.FC<TerminalSelectProps> = ({
         const label = o.label ?? o.value;
         return { value: o.value, label: o.hint ? `${label} — ${o.hint}` : label, disabled: !!o.disabled };
     });
+    // The same height and type as TerminalInput of the same size, so a
+    // select and an input side by side (or stacked) line up. The browser
+    // indents a select's text by about 4px, so each size takes 4px less
+    // side padding than the input: the text starts at the input's edge.
     const sizes: Record<string, string> = {
-        small: 'px-2 py-1 text-xs',
-        default: 'px-3 py-2 text-sm',
-        large: 'px-4 py-2.5 text-base',
+        small: 'px-2 py-1.5 text-xs',
+        default: 'px-3 py-2.5 text-sm',
+        large: 'px-4 py-3 text-base',
     };
 
     return (
@@ -50,6 +54,7 @@ export const TerminalSelect: React.FC<TerminalSelectProps> = ({
             onChange={(e) => onChange?.(e.target.value)}
             className={`
                 w-full border ${theme.font}
+                bg-midnight-surface
                 ${disabled ? theme.input.disabled : theme.input.primary}
                 ${sizes[size]}
                 outline-none cursor-pointer
