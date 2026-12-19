@@ -705,8 +705,12 @@ export function TerminalTable<T>({
                                 style={s ? { background: studio.ground, borderBottom: last ? undefined : `1px solid ${studio.rule}` } : undefined}
                             >
                                 <td colSpan={colSpan} className={s ? undefined : cx(cellPad, 'whitespace-normal')} style={s ? { padding: tight ? '0 12px 12px' : '0 16px 16px', whiteSpace: 'normal' } : undefined}>
-                                    {/* Zero intrinsic width: wide details scroll or wrap inside the row and never widen the table. */}
-                                    <div style={{ width: 0, minWidth: '100%' }}>{details}</div>
+                                    {/* Zero intrinsic width: wide details never widen the table. In the
+                                        studio look the box is a size container, so the details take its
+                                        VISIBLE width (100cqi less the cell padding) and stay pinned at the
+                                        left edge (sticky) while a wide table scrolls under them: no card
+                                        is cut off at the right. */}
+                                    <div style={s ? { position: 'sticky', left: tight ? 12 : 16, width: `calc(100cqi - ${tight ? 24 : 32}px)`, boxSizing: 'border-box' } : { width: 0, minWidth: '100%' }}>{details}</div>
                                 </td>
                             </tr>
                         )}

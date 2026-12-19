@@ -603,6 +603,16 @@ describe('TerminalTable — rows that open in place', () => {
         expect(wrap.style.minWidth).toBe('100%');
     });
 
+    it('studio: the details take the visible width of the box and stay pinned, so a wide table cuts none off', () => {
+        const { container } = render(<Open look="studio" initial={['1']} />);
+        expect(container.querySelector('.tux-table-box')).not.toBeNull();
+        const wrap = screen.getByTestId('d-1').parentElement as HTMLElement;
+        expect(wrap.style.position).toBe('sticky');
+        expect(wrap.style.left).toBe('16px');
+        expect(wrap.style.width).toMatch(/100cqi/);
+        expect(wrap.style.width).toMatch(/-\s?32px|- 32px/);
+    });
+
     it('an unclickable table with renderDetails is not a tab stop', () => {
         render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={['1']} renderDetails={() => 'x'} />);
         expect(rowEl('1')).not.toHaveAttribute('tabindex');
