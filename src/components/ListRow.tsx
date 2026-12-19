@@ -80,10 +80,11 @@ export interface ListRowProps {
 // `cond && <X/>`.
 const shows = (v: React.ReactNode) => v !== undefined && v !== null && v !== '' && v !== false && v !== true;
 
-// Chevron points right when closed and down when open.
+// Chevron points right when closed and down when open. TerminalTable's
+// expandable rows draw the same one.
 // Its colour is textFaint: the one visible sign that the row opens, so it
 // keeps 3:1 or more on card, panel and selected in every theme (WCAG 1.4.11).
-const Chevron: React.FC<{ open: boolean }> = ({ open }) => (
+export const Chevron: React.FC<{ open: boolean }> = ({ open }) => (
     <svg className="tux-chevron" data-open={open ? 'true' : 'false'} width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
         style={{ flex: 'none', color: studio.textFaint, transform: open ? 'rotate(90deg)' : 'none' }}>
         <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />

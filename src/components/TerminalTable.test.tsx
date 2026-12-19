@@ -460,3 +460,154 @@ describe('TerminalTable — paging edge cases', () => {
         expect(onPageChange).not.toHaveBeenCalled();
     });
 });
+
+// ── rows that open in place ─────────────────────────────────────────────────
+// renderDetails + expandedKeys make the table a disclosure list. The host
+// owns the open set and toggles it in onRowClick.
+describe('TerminalTable — rows that open in place', () => {
+    function Open({ look, stack, initial = [] as string[], withActions = false, onAction = () => {} }: { look?: 'studio'; stack?: boolean; initial?: string[]; withActions?: boolean; onAction?: () => void }) {
+        const [open, setOpen] = useState(new Set<string>(initial));
+        return (
+            <TerminalTable
+                look={look}
+                stack={stack}
+                columns={columns}
+                rows={page1}
+                rowKey={rowKey}
+                rowId={(r) => `row-${r.id}`}
+                expandedKeys={open}
+                onRowClick={(r) => setOpen((prev) => { const n = new Set(prev); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })}
+                renderDetails={(r) => <button type="button" data-testid={`d-${r.id}`}>detail of {r.name}</button>}
+                rowActions={withActions ? (r) => <button type="button" onClick={onAction}>act {r.name}</button> : undefined}
+            />
+        );
+    }
+    const rowEl = (id: string) => document.getElementById(`row-${id}`) as HTMLElement;
+
+    it('shows details only for open rows, and toggles on click', () => {
+        render(<Open />);
+        expect(screen.queryByText(/detail of/)).toBeNull();
+        fireEvent.click(screen.getByText('alpha'));
+        expect(screen.getByText('detail of alpha')).toBeInTheDocument();
+        expect(screen.queryByText('detail of bravo')).toBeNull();
+        fireEvent.click(screen.getByText('bravo'));
+        expect(screen.getByText('detail of alpha')).toBeInTheDocument(); // several rows can be open
+        expect(screen.getByText('detail of bravo')).toBeInTheDocument();
+        fireEvent.click(screen.getByText('alpha'));
+        expect(screen.queryByText('detail of alpha')).toBeNull();
+    });
+
+    it('opens a row from the keyboard: tab stop, Enter and Space', () => {
+        render(<Open />);
+        const row = rowEl('2');
+        expect(row).toHaveAttribute('tabindex', '0');
+        fireEvent.keyDown(row, { key: 'Enter' });
+        expect(screen.getByText('detail of bravo')).toBeInTheDocument();
+        fireEvent.keyDown(row, { key: ' ' });
+        expect(screen.queryByText('detail of bravo')).toBeNull();
+        fireEvent.keyDown(row, { key: 'a' });
+        expect(screen.queryByText('detail of bravo')).toBeNull();
+    });
+
+    it('leaves a key pressed inside the row to the control that has it', () => {
+        render(<Open withActions initial={['1']} />);
+        fireEvent.keyDown(screen.getByText('act alpha'), { key: 'Enter' });
+        fireEvent.keyDown(screen.getByTestId('d-1'), { key: ' ' });
+        expect(screen.getByText('detail of alpha')).toBeInTheDocument();
+    });
+
+    it('sets aria-expanded always, and aria-controls only while details show', () => {
+        render(<Open initial={['1']} />);
+        const closed = rowEl('2');
+        expect(closed).toHaveAttribute('aria-expanded', 'false');
+        expect(closed).not.toHaveAttribute('aria-controls');
+        const open = rowEl('1');
+        expect(open).toHaveAttribute('aria-expanded', 'true');
+        const cell = document.getElementById(open.getAttribute('aria-controls')!)!;
+        expect(cell).not.toBeNull();
+        expect(cell.tagName).toBe('TR');
+        expect(cell).toHaveTextContent('detail of alpha');
+        expect(cell.querySelector('td')).toHaveAttribute('colspan', '2');
+        expect(cell.previousElementSibling).toBe(open);
+    });
+
+    it('gives an open row with empty details aria-expanded but no details row', () => {
+        render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={['1']} onRowClick={() => {}} renderDetails={() => null} />);
+        expect(rowEl('1')).toHaveAttribute('aria-expanded', 'true');
+        expect(rowEl('1')).not.toHaveAttribute('aria-controls');
+        expect(document.querySelectorAll('tbody tr')).toHaveLength(3);
+    });
+
+    it('does not toggle from a rowActions cell', () => {
+        const onAction = vi.fn();
+        render(<Open withActions onAction={onAction} />);
+        fireEvent.click(screen.getByText('act alpha'));
+        expect(onAction).toHaveBeenCalledTimes(1);
+        expect(screen.queryByText(/detail of/)).toBeNull();
+    });
+
+    it('does not toggle from a click inside the details', () => {
+        render(<Open initial={['1']} />);
+        fireEvent.click(screen.getByTestId('d-1'));
+        expect(screen.getByText('detail of alpha')).toBeInTheDocument();
+    });
+
+    it('puts rowId on the row, for a deep link', () => {
+        render(<Open />);
+        expect(rowEl('3').tagName).toBe('TR');
+        expect(rowEl('3')).toHaveTextContent('charlie');
+    });
+
+    it('keeps the selection column and its activedescendant id working with rowId', () => {
+        render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} selectedKeys={new Set()} onSelectionChange={() => {}} expandedKeys={[]} renderDetails={() => 'x'} onRowClick={() => {}} />);
+        const group = screen.getByRole('group');
+        fireEvent.keyDown(group, { key: 'ArrowDown' });
+        expect(group).toHaveAttribute('aria-activedescendant', 'row-1');
+    });
+
+    it('takes expandedKeys as an array, and the index is the key without a rowKey', () => {
+        render(<TerminalTable columns={columns} rows={page1} expandedKeys={[1]} renderDetails={(r) => `more ${r.name}`} />);
+        expect(screen.getByText('more bravo')).toBeInTheDocument();
+        expect(screen.queryByText('more alpha')).toBeNull();
+    });
+
+    it('draws a chevron in the first cell only', () => {
+        const { container } = render(<Open initial={['1']} />);
+        const chevrons = container.querySelectorAll('.tux-chevron');
+        expect(chevrons).toHaveLength(3);
+        expect(rowEl('1').querySelector('td')!.querySelector('.tux-chevron')).toHaveAttribute('data-open', 'true');
+        expect(rowEl('2').querySelectorAll('.tux-chevron')).toHaveLength(1);
+    });
+
+    it('studio look: an open row and its details sit one step down, and a closed row keeps its own', () => {
+        render(<Open look="studio" initial={['1']} />);
+        expect(rowEl('1').style.background).toContain('--studio-ground');
+        expect(document.getElementById(rowEl('1').getAttribute('aria-controls')!)!.style.background).toContain('--studio-ground');
+        expect(rowEl('2').style.background).toBe('');
+        expect(rowEl('1').style.borderBottom).toBe(''); // one block: no rule between
+    });
+
+    it('stack mode: the details still show under the stacked row', () => {
+        const { container } = render(<Open look="studio" stack initial={['2']} />);
+        expect(container.querySelector('table')!.className).toBe('tux-stack');
+        const details = document.getElementById(rowEl('2').getAttribute('aria-controls')!)!;
+        expect(details.className).toBe('tux-xdetails');
+        expect(details.previousElementSibling).toBe(rowEl('2'));
+        expect(screen.getByText('detail of bravo')).toBeInTheDocument();
+    });
+
+    it('an unclickable table with renderDetails is not a tab stop', () => {
+        render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={['1']} renderDetails={() => 'x'} />);
+        expect(rowEl('1')).not.toHaveAttribute('tabindex');
+        expect(rowEl('1')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('back-compat: no renderDetails leaves the rows exactly as before', () => {
+        const { container } = render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} expandedKeys={['1']} rowId={undefined} onRowClick={() => {}} />);
+        const tr = container.querySelector('tbody tr')!;
+        for (const a of ['tabindex', 'aria-expanded', 'aria-controls', 'id']) expect(tr).not.toHaveAttribute(a);
+        expect(container.querySelectorAll('.tux-chevron')).toHaveLength(0);
+        expect(container.querySelectorAll('tbody tr')).toHaveLength(3);
+        expect(container.querySelector('td')!.innerHTML).toBe('1');
+    });
+});

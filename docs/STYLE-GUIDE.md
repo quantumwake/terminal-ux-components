@@ -478,7 +478,7 @@ phone when it is that narrow.
 | `PageHeader` | `title`, `description`, `eyebrow`, `actions`, `level` (1), `padding` ('20px 24px 8px'). Actions drop under the text below 560px of its own width |
 | `ListRow` | `leading`, `title`, `titleMono`, `subtitle`, `meta`, `trailing` (controls, outside the row's button), `onClick` (the body becomes one button), `active` (aria-current, `selected` + accent bar), `disabled`, `tone` ('card'\|'panel'), `dense`, `ariaLabel`, `tooltip`, `id` (the row element's id, for a deep link), `expanded` (makes the row a disclosure; see below), `details` (what an open row shows under it). `ListRows`: `gap` (8), `padding`, `label` (makes it a list) |
 | `EmptyState` | `title`, `description`, `icon`, `action`, `plain` (no outline), `padding` |
-| `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look |
+| `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look. `renderDetails` and `expandedKeys` make rows open in place (see below); `rowId` names each `<tr>` for a deep link |
 
 Changes to existing components (0.21.0): a list row opens in place.
 
@@ -498,6 +498,33 @@ Changes to existing components (0.21.0): a list row opens in place.
 - `id` names the row element, so `#<id>` reaches it. The page reads the
   link and sets `expanded`.
 - A row without `expanded` is unchanged.
+- `TerminalTable` rows open in place the same way. `renderDetails(row,
+  index)` turns it on; `expandedKeys` (a Set or an array, compared as
+  strings with `rowKey`) names the open rows. Without a `rowKey` the key
+  is the row's index, so an open row follows its place: pass a `rowKey`
+  for any table that sorts, filters or pages. The details are one
+  full-width row (`<tr><td colSpan>`) right under the row.
+  - The caller owns the state and toggles it in `onRowClick`. With
+    `onRowClick` set, a row is a tab stop (tabIndex 0); Enter or Space on
+    the row itself call `onRowClick` (a key pressed in a button inside the
+    row stays with that button). The row has `aria-expanded`, and
+    `aria-controls` naming the details row while details show. Without
+    `onRowClick` the rows still show their open state but do not toggle.
+  - The chevron sits in the first cell, before its content, so the header
+    and the columns stay as they are, and a stacked row (`stack`) keeps its
+    first cell as the heading. The details row stays under the stacked
+    row, as one block with it.
+  - Studio look: an open row and its details row are one block on
+    `ground`, one step down from the frame's `panel`. Cards and rows
+    placed in the details keep their own step (`card`). No rule between
+    the row and its details; hover marks closed rows only. Terminal look:
+    the open row and its details take the `surface` background (the
+    header's), with no other change.
+  - A click in a `rowActions` cell or inside the details never toggles.
+  - `rowId(row, index)` sets the `<tr>`'s id, for a deep link: the page
+    reads `#<id>` and adds the key to `expandedKeys`. It also names the row
+    for `aria-activedescendant` when the table has selection or paging.
+  - With no `renderDetails` the table is unchanged, byte for byte.
 - The peer floor is React 18 (`react`, `react-dom` `>=18.0.0`): several
   components already used `useId`.
 

@@ -45,6 +45,8 @@ export const SHELL_CSS = `
 .tux-xrow:has(> .tux-xrow-head:hover){box-shadow:inset 0 0 0 1px var(--studio-dashed,#3a342e)!important}
 .tux-xrow:not(.tux-xrow-open):has(> .tux-xrow-head:hover){background:var(--studio-selected,#2b2520)!important}
 .tux-xrow-sub-open{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.tux-stack tr.tux-xdetails{padding-top:0}
+.tux-stack tr.tux-xdetails td{padding:0!important}
 .tux-page-head{container-type:inline-size;container-name:tuxpagehead}
 @container tuxpagehead (max-width:560px){.tux-page-row{flex-direction:column;align-items:stretch!important}.tux-page-actions{justify-content:flex-start!important}}
 .tux-topnav{scrollbar-width:none}
