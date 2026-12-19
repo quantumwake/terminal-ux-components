@@ -142,15 +142,19 @@ describe('ListRow', () => {
         expect((container.querySelector('svg.tux-chevron') as SVGElement).style.transform).toBe('rotate(90deg)');
     });
 
-    it('open, the block takes the selected step; closed, the tone step', () => {
+    it('open, the block steps one down from the closed row, so its contents stand raised', () => {
         const { container, rerender } = render(<ListRow title="t" expanded={false} tone="panel" onClick={() => {}} />);
         const block = () => container.querySelector('.tux-xrow') as HTMLElement;
         expect(block().style.background).toContain('--studio-panel');
+        rerender(<ListRow title="t" expanded tone="panel" onClick={() => {}} />);
+        expect(block().style.background).toContain('--studio-ground');
         rerender(<ListRow title="t" expanded={false} onClick={() => {}} />);
         expect(block().style.background).toContain('--studio-card');
-        rerender(<ListRow title="t" expanded onClick={() => {}} />);
-        expect(block().style.background).toContain('--studio-selected');
+        rerender(<ListRow title="t" expanded onClick={() => {}} details={<ListRow title="inner" />} />);
+        expect(block().style.background).toContain('--studio-panel');
         expect(block()).toHaveClass('tux-xrow-open');
+        const inner = block().querySelectorAll('.tux-list-row')[0] as HTMLElement;
+        expect(inner.style.background).toContain('--studio-card');
     });
 
     it('open with no details (or a false one) has no region and no aria-controls', () => {

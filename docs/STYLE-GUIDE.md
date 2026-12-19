@@ -487,9 +487,11 @@ Changes to existing components (0.21.0): a list row opens in place.
   open; the body button has `aria-expanded`, and `aria-controls` while
   details show; Enter or Space toggles it. The page owns the state and
   toggles it in `onClick`, so several rows can be open at once.
-- Open, the row and its details are one block on `selected`, one step up
-  from the row's `tone`. Hover marks only the row's head. `active` does
-  not apply to an expandable row.
+- Open, the row and its details are one block one step DOWN from the
+  row's `tone` (`panel` for a card row, `ground` for a panel row): a
+  quieter ground. Rows and cards placed in the details keep their own
+  step (`card`), so each reads as a raised item. Hover marks only the
+  row's head. `active` does not apply to an expandable row.
 - `details` holds what a person needs to act on the item. Long detail
   (a full list of indexes) stays one click deeper. Changes still open a
   dialog.

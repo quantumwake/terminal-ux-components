@@ -23,9 +23,12 @@ import { ShellStyles } from './shellStyles';
 // the body button carries aria-expanded, and aria-controls while the
 // details show; Enter or Space toggles it (a native button). The caller
 // owns the state and toggles it in onClick, so several rows can be open.
-// Open, the row and its `details` read as one block one step up the ladder
-// (`selected`), the details under the row, inside the same frame. Hover
-// marks the row's head only, never the details. `active` does not apply.
+// Open, the row and its `details` read as one block one step DOWN the
+// ladder (`panel` for a card row, `ground` for a panel row): a quieter
+// ground, so the rows and cards placed in the details (their default
+// `card`) stand one step up from it as raised items. The details sit under
+// the row, inside the same frame. Hover marks the row's head only, never
+// the details. `active` does not apply.
 //
 // `id` names the row's element, so a deep link (`#<id>`) can reach it: the
 // page reads the link, sets `expanded`, and the browser scrolls to the row.
@@ -79,7 +82,7 @@ const shows = (v: React.ReactNode) => v !== undefined && v !== null && v !== '' 
 
 // Chevron points right when closed and down when open.
 // Its colour is textFaint: the one visible sign that the row opens, so it
-// keeps 3:1 or more on card and on selected in every theme (WCAG 1.4.11).
+// keeps 3:1 or more on card, panel and selected in every theme (WCAG 1.4.11).
 const Chevron: React.FC<{ open: boolean }> = ({ open }) => (
     <svg className="tux-chevron" data-open={open ? 'true' : 'false'} width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
         style={{ flex: 'none', color: studio.textFaint, transform: open ? 'rotate(90deg)' : 'none' }}>
@@ -200,6 +203,8 @@ const ExpandableRow: React.FC<ExpandableRowProps> = ({
     const pad = dense ? '8px 10px' : '10px 14px';
     const showDetails = open && shows(details);
     const closedStep = tone === 'panel' ? studio.panel : studio.card;
+    // One step down from the closed row, so what the details hold is raised.
+    const openStep = tone === 'panel' ? studio.ground : studio.panel;
     return (
         <div
             id={id}
@@ -209,7 +214,7 @@ const ExpandableRow: React.FC<ExpandableRowProps> = ({
                 minWidth: 0,
                 boxSizing: 'border-box',
                 borderRadius: radius(8),
-                background: open ? studio.selected : closedStep,
+                background: open ? openStep : closedStep,
                 boxShadow: outlined ? `inset 0 0 0 1px ${studio.line}` : undefined,
                 fontFamily: studio.font,
                 color: studio.text,
