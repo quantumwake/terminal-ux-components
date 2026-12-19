@@ -17,6 +17,10 @@
 // what lets selection survive paging: the host just keeps the same Set while
 // swapping `rows` for a new page.
 //
+// Rows can open in place (`renderDetails`, `expandedKeys`): the table is a
+// disclosure list. See the comment on those props; the caller owns which
+// rows are open, and toggles them in `onRowClick`.
+//
 // Pass NONE of the new props and the DOM is byte-for-byte the table of
 // v0.3.12 — same single scrolling <div>, same class strings, no checkbox
 // column, no footer, no tab stop. See TerminalTable.test.tsx ("back-compat").
@@ -27,6 +31,7 @@ import { TerminalButton } from './TerminalButton';
 import { TerminalSelect } from './TerminalSelect';
 import { studio, radius } from '../theme/studio';
 import { ShellStyles } from './shellStyles';
+import { Chevron } from './ListRow';
 
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
@@ -88,6 +93,28 @@ export interface TerminalTableProps<T> {
     /** Scroll the table past this height (px or any CSS length). */
     maxHeight?: number | string;
     onRowClick?: (row: T, index: number) => void;
+    /**
+     * Makes the rows open in place (a disclosure list). A row whose key is
+     * in `expandedKeys` shows what this returns in a full-width row under
+     * it, as one block with the row. The first cell gains a chevron button
+     * (aria-expanded, and aria-controls naming the details row while it
+     * shows); its name is the row's label. A click on the button or on the
+     * row calls `onRowClick`, so the host toggles its own state (several
+     * rows can be open). The row itself is not a tab stop. A click on a
+     * `rowActions` cell or inside the details never toggles. Return nothing
+     * (null, false, '') and the row shows no details. Without it the table
+     * is unchanged.
+     */
+    renderDetails?: (row: T, index: number) => ReactNode;
+    /**
+     * The open rows, compared as strings with `rowKey`. Without a `rowKey`
+     * the key is the row's index in `rows`, so an open row follows its
+     * place, not its data: pass a `rowKey` for any list that sorts, filters
+     * or pages. Only used with `renderDetails`.
+     */
+    expandedKeys?: ReadonlySet<React.Key> | React.Key[];
+    /** The `<tr>`'s id, the target of a deep link (`#<id>`): the page reads the link and opens the row. */
+    rowId?: (row: T, index: number) => string | undefined;
     /** Extra classes per row, e.g. to dim an already-chosen row. */
     rowClassName?: (row: T, index: number) => string;
     /** A trailing, unlabeled cell per row (icon buttons, a menu trigger). */
@@ -163,6 +190,9 @@ function toSet(keys: Set<string> | string[] | undefined): Set<string> {
     if (keys instanceof Set) return keys;
     return new Set(keys ?? []);
 }
+
+// A value React would draw: not empty, and not a boolean left by `cond && <X/>`.
+const shows = (v: ReactNode) => v !== undefined && v !== null && v !== '' && v !== false && v !== true;
 
 function defaultRowKey<T>(_row: T, index: number): React.Key {
     return index;
@@ -260,12 +290,24 @@ function studioStyles(tight: boolean) {
 
 type StudioBoxes = ReturnType<typeof studioStyles>;
 
+// studioOpenBackground is the step of an open row and its details row: the
+// quieter `ground`, or `rowSelected` when the row is checked.
+const studioOpenBackground = (selected: boolean) => (selected ? studio.rowSelected : studio.ground);
+
 // studioRow is one body row: a `rule` under it (none under the last, the
 // frame closes it), and the background ladder for state: `selected` with
 // an accent bar for the active row, `rowSelected` for a checked one. Hover
 // is SHELL_CSS's .tux-row-click.
-function studioRow(state: { last: boolean; selected: boolean; active: boolean; focused: boolean }): React.CSSProperties {
-    const out: React.CSSProperties = { borderBottom: state.last ? undefined : `1px solid ${studio.rule}` };
+function studioRow(state: { last: boolean; selected: boolean; active: boolean; focused: boolean; open: boolean }): React.CSSProperties {
+    // An open row joins its details row: no rule between them, and one step
+    // down the ladder (`ground` under the frame's `panel`). A checked row
+    // keeps its own step (see studioOpenBackground), and the active row
+    // keeps its accent bar.
+    const out: React.CSSProperties = { borderBottom: state.last || state.open ? undefined : `1px solid ${studio.rule}` };
+    if (state.open) {
+        const shadows = [state.active ? `inset 3px 0 0 ${studio.accent}` : null, state.focused ? `inset 0 0 0 1px ${studio.accent}` : null].filter(Boolean);
+        return { ...out, background: studioOpenBackground(state.selected), boxShadow: shadows.length > 0 ? shadows.join(', ') : undefined };
+    }
     if (state.active) return { ...out, background: studio.selected, boxShadow: `inset 3px 0 0 ${studio.accent}` };
     if (state.selected) return { ...out, background: studio.rowSelected };
     if (state.focused) return { ...out, boxShadow: `inset 0 0 0 1px ${studio.accent}` };
@@ -292,6 +334,9 @@ export function TerminalTable<T>({
     onRowClick,
     rowClassName,
     rowActions,
+    renderDetails,
+    expandedKeys,
+    rowId,
     rowLabel,
     className = '',
     headerClassName,
@@ -338,6 +383,8 @@ export function TerminalTable<T>({
     const hasSelection = selectedKeys !== undefined && !!onSelectionChange;
     const hasPaging = page !== undefined && pageSize !== undefined && !!onPageChange;
     const selectedSet = useMemo(() => toSet(selectedKeys), [selectedKeys]);
+    const expandable = renderDetails !== undefined;
+    const expandedSet = useMemo(() => new Set(Array.from(expandedKeys ?? [], String)), [expandedKeys]);
 
     const keyOf = useCallback((row: T, index: number) => String(rowKey(row, index)), [rowKey]);
     const isSelectable = useCallback((row: T) => (isRowSelectable ? isRowSelectable(row) : true), [isRowSelectable]);
@@ -437,6 +484,10 @@ export function TerminalTable<T>({
     const focusable = hasSelection || hasPaging;
 
     const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+        // Only keys from the box itself or from a body row. A key pressed in a
+        // control (an input, a checkbox, a button) or in the details row
+        // belongs to that control.
+        if (e.target !== e.currentTarget && !Array.from(rowRefs.current.values()).includes(e.target as HTMLTableRowElement)) return;
         if (!focusable || rows.length === 0) return;
 
         if (e.key === 'ArrowDown') {
@@ -491,9 +542,10 @@ export function TerminalTable<T>({
     // The studio look's boxes; undefined for the terminal look, so its DOM
     // is unchanged (no style attribute at all).
     const s = studioLook ? studioStyles(tight) : null;
+    const rowIdOf = (row: T, i: number): string | undefined => rowId?.(row, i) || (focusable ? `${idBase}row-${i}` : undefined);
     const colSpan = columns.length + (hasSelection ? 1 : 0) + (rowActions ? 1 : 0);
 
-    const body = (
+    const table = (
         <table className={s ? (stack ? 'tux-stack' : undefined) : 'w-full font-mono text-xs'} style={s?.table}>
             {columns.some((c) => c.width) && (
                 <colgroup>
@@ -572,11 +624,18 @@ export function TerminalTable<T>({
                     const disabledReason = !selectable ? selectionDisabledReason?.(row) : undefined;
                     const isFocused = focusedIndex === i;
                     const isActive = active !== null && key === active;
+                    const open = expandable && expandedSet.has(key);
+                    const details = open ? renderDetails(row, i) : null;
+                    const showDetails = open && shows(details);
+                    const detailsId = `${idBase}details-${i}`;
+                    const last = i === rows.length - 1;
+                    // Open, the row and its details read as one block: one step down from the table.
+                    const openBlock = open && !s ? theme.bgSecondary : undefined;
 
                     return (
+                        <React.Fragment key={key}>
                         <tr
-                            key={key}
-                            id={focusable ? `${idBase}row-${i}` : undefined}
+                            id={rowIdOf(row, i)}
                             ref={(el) => {
                                 if (el) rowRefs.current.set(i, el);
                                 else rowRefs.current.delete(i);
@@ -592,9 +651,10 @@ export function TerminalTable<T>({
                                     onRowClick && `cursor-pointer ${theme.hover}`,
                                     selected && 'bg-midnight-elevated',
                                     isFocused && 'ring-1 ring-inset ring-midnight-accent/50',
+                                    !selected && openBlock,
                                     rowClassName && rowClassName(row, i),
                                 )}
-                            style={s ? studioRow({ last: i === rows.length - 1, selected, active: isActive, focused: isFocused }) : undefined}
+                            style={s ? studioRow({ last: last && !showDetails, selected, active: isActive, focused: isFocused, open: showDetails }) : undefined}
                         >
                             {hasSelection && (
                                 <td className={s ? undefined : cellPad} style={s?.td} onClick={(e) => e.stopPropagation()} title={disabledReason}>
@@ -606,7 +666,7 @@ export function TerminalTable<T>({
                                     />
                                 </td>
                             )}
-                            {columns.map((c) => {
+                            {columns.map((c, ci) => {
                                 const rendered = c.render ? c.render(row, i) : String((row as Record<string, unknown>)[c.key] ?? '—');
                                 const isPlainText = typeof rendered === 'string' || typeof rendered === 'number';
                                 const elide = c.truncate ?? truncate;
@@ -626,7 +686,23 @@ export function TerminalTable<T>({
                                             )}
                                         style={s ? studioCell(s, c, elide) : undefined}
                                     >
-                                        {rendered}
+                                        {expandable && ci === 0 ? (
+                                            <span className="tux-xcell" style={{ display: 'flex', alignItems: 'center', justifyContent: c.align === 'right' ? 'flex-end' : c.align === 'center' ? 'center' : 'flex-start', gap: 8, minWidth: 0 }}>
+                                                {/* A click on the button bubbles to the row, which calls onRowClick once. */}
+                                                <button
+                                                    type="button"
+                                                    disabled={!onRowClick}
+                                                    aria-expanded={open}
+                                                    aria-controls={showDetails ? detailsId : undefined}
+                                                    aria-label={labelOf(row, i)}
+                                                    className={s ? 'tux-focus' : 'focus:outline-none focus-visible:ring-1 focus-visible:ring-midnight-accent/50'}
+                                                    style={{ display: 'inline-flex', flex: 'none', alignItems: 'center', padding: 2, margin: -2, border: 0, background: 'transparent', color: 'inherit', font: 'inherit', cursor: onRowClick ? 'pointer' : 'default' }}
+                                                >
+                                                    <Chevron open={open} />
+                                                </button>
+                                                <span style={elide ? { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } : undefined}>{rendered}</span>
+                                            </span>
+                                        ) : rendered}
                                     </td>
                                 );
                             })}
@@ -636,18 +712,39 @@ export function TerminalTable<T>({
                                 </td>
                             )}
                         </tr>
+                        {showDetails && (
+                            <tr
+                                id={detailsId}
+                                className={s ? 'tux-xdetails' : cx(selected ? 'bg-midnight-elevated' : openBlock)}
+                                style={s ? { background: studioOpenBackground(selected), borderBottom: last ? undefined : `1px solid ${studio.rule}` } : undefined}
+                            >
+                                <td colSpan={colSpan} className={s ? undefined : cx(cellPad, 'whitespace-normal')} style={s ? { padding: tight ? '0 12px 12px' : '0 16px 16px', whiteSpace: 'normal' } : undefined}>
+                                    {/* Zero intrinsic width: wide details never widen the table. In the
+                                        studio look the box is a size container, so the details take its
+                                        VISIBLE width (100cqi less the cell padding) and stay pinned at the
+                                        left edge (sticky) while a wide table scrolls under them: no card
+                                        is cut off at the right. */}
+                                    <div className={s ? 'tux-xwrap' : undefined} style={s ? { position: 'sticky', left: tight ? 12 : 16, width: `calc(100cqi - ${tight ? 24 : 32}px)`, boxSizing: 'border-box' } : { width: 0, minWidth: '100%' }}>{details}</div>
+                                </td>
+                            </tr>
+                        )}
+                        </React.Fragment>
                     );
                 })}
             </tbody>
         </table>
     );
+    // Studio details take the width of the box through 100cqi. The size
+    // container is this wrapper, not the scroll box: 100cqi on the scroll box
+    // counts a classic scrollbar, and an open row would then widen the table.
+    const body = expandable && s ? <div style={{ containerType: 'inline-size' }}>{table}</div> : table;
 
     const scrollProps = {
         style: maxHeight != null ? { maxHeight } : undefined,
         tabIndex: focusable ? 0 : undefined,
         role: focusable ? 'group' : undefined,
         'aria-busy': loading || undefined,
-        'aria-activedescendant': focusable && focusedIndex !== null ? `${idBase}row-${focusedIndex}` : undefined,
+        'aria-activedescendant': focusable && focusedIndex !== null && rows[focusedIndex] !== undefined ? rowIdOf(rows[focusedIndex], focusedIndex) : undefined,
         onKeyDown: handleKeyDown,
     };
 

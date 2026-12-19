@@ -476,9 +476,75 @@ phone when it is that narrow.
 | `ThemeScope` | `themeId`, `paint` (true) |
 | `ThemeProvider` | existing `theme`, plus `choice` (true or `{ themes, themeId, defaultThemeId, onChange, storageKey, allowSystem, target }`) and `themeStyles` |
 | `PageHeader` | `title`, `description`, `eyebrow`, `actions`, `level` (1), `padding` ('20px 24px 8px'). Actions drop under the text below 560px of its own width |
-| `ListRow` | `leading`, `title`, `titleMono`, `subtitle`, `meta`, `trailing` (controls, outside the row's button), `onClick` (the body becomes one button), `active` (aria-current, `selected` + accent bar), `disabled`, `tone` ('card'\|'panel'), `dense`, `ariaLabel`, `tooltip`. `ListRows`: `gap` (8), `padding`, `label` (makes it a list) |
+| `ListRow` | `leading`, `title`, `titleMono`, `subtitle`, `meta`, `trailing` (controls, outside the row's button), `onClick` (the body becomes one button), `active` (aria-current, `selected` + accent bar), `disabled`, `tone` ('card'\|'panel'), `dense`, `ariaLabel`, `tooltip`, `id` (the row element's id, for a deep link), `expanded` (makes the row a disclosure; see below), `details` (what an open row shows under it). `ListRows`: `gap` (8), `padding`, `label` (makes it a list) |
 | `EmptyState` | `title`, `description`, `icon`, `action`, `plain` (no outline), `padding` |
-| `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look |
+| `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look. `renderDetails` and `expandedKeys` make rows open in place (see below); `rowId` names each `<tr>` for a deep link |
+
+Changes to existing components (0.21.0): a list row opens in place.
+
+- `ListRow` takes `expanded` and `details`. With `expanded` set (true or
+  false), the row is a disclosure: a chevron leads it and turns when
+  open; the body button has `aria-expanded`, and `aria-controls` while
+  details show; Enter or Space toggles it. The page owns the state and
+  toggles it in `onClick`, so several rows can be open at once.
+- Open, the row and its details are one block one step DOWN from the
+  row's `tone` (`panel` for a card row, `ground` for a panel row): a
+  quieter ground. Rows and cards placed in the details keep their own
+  step (`card`), so each reads as a raised item. Hover marks only the
+  row's head. `active` does not apply to an expandable row.
+- `details` holds what a person needs to act on the item. Long detail
+  (a full list of indexes) stays one click deeper. Changes still open a
+  dialog.
+- `id` names the row element, so `#<id>` reaches it. The page reads the
+  link and sets `expanded`.
+- A row without `expanded` is unchanged.
+- `TerminalTable` with selection or paging: the table's keys (arrows,
+  Home, End, the Page keys, Space to select) act only when focus is on the
+  table box or a body row. Before, a key pressed on a row checkbox, a sort
+  button or any control in a cell also moved the table's active row (and
+  Space also toggled it). The DOM is unchanged.
+- `TerminalTable` rows open in place the same way. `renderDetails(row,
+  index)` turns it on; `expandedKeys` (a Set or an array, compared as
+  strings with `rowKey`) names the open rows. Without a `rowKey` the key
+  is the row's index, so an open row follows its place: pass a `rowKey`
+  for any table that sorts, filters or pages. The details are one
+  full-width row (`<tr><td colSpan>`) right under the row.
+  - The caller owns the state and toggles it in `onRowClick`. The
+    chevron is a real button (`type="button"`) with `aria-expanded`, and
+    `aria-controls` naming the details row while details show. Its name is
+    the row's label: `rowLabel`, else the first cell's text. Enter or Space
+    on it, or a click, calls `onRowClick` once. A click anywhere on the row
+    still calls it (the mouse shortcut). The `<tr>` is not a tab stop and
+    carries no `aria-expanded`. Without `onRowClick` the button is disabled:
+    the rows show their open state but do not toggle.
+  - Keyboard: the tab stops are the box (when selection or paging is on),
+    the checkboxes, and one button per row. The box's keys (arrows, Home,
+    End, Page keys, Space to select) work only when the event comes from the
+    box or a body row; a key in a control or in the details row belongs to
+    that control.
+  - The chevron sits in the first cell, before its content, so the header
+    and the columns stay as they are, and a stacked row (`stack`) keeps its
+    first cell as the heading (the chevron follows the column's `align`
+    outside stack mode). The details row stays under the stacked row, as
+    one block with it, at the row's content width.
+  - Studio look: an open row and its details row are one block on
+    `ground`, one step down from the frame's `panel`. Cards and rows
+    placed in the details keep their own step (`card`). No rule between
+    the row and its details; hover marks closed rows only. An active row
+    keeps its accent bar, and a checked one takes `rowSelected` (row and
+    details). Terminal look: the open row and its details take the
+    `surface` background (the header's); a checked row keeps its own.
+    The details take the visible width of the box through a size container
+    wrapped around the table (only with `renderDetails`), so a classic
+    scrollbar cannot widen the table.
+  - A click in a `rowActions` cell or inside the details never toggles.
+  - `rowId(row, index)` sets the `<tr>`'s id, for a deep link: the page
+    reads `#<id>` and adds the key to `expandedKeys`. It also names the row
+    for `aria-activedescendant` when the table has selection or paging (an
+    empty string counts as no id).
+  - With no `renderDetails` the table is unchanged, byte for byte.
+- The peer floor is React 18 (`react`, `react-dom` `>=18.0.0`): several
+  components already used `useId`.
 
 Changes to existing components (0.20.0): form rows line up.
 
