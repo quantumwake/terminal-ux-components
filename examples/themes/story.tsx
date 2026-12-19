@@ -32,6 +32,9 @@ const Tile: React.FC<{ id: string; label: string; hint: string }> = ({ id, label
                 </div>
             </div>
             <ListRow dense leading={<PersonBadge glyph="AL" size={26} />} title="Ada Lovelace" subtitle="ada@example.com" meta="Owner" />
+            <ListRow dense expanded title="reviewers" subtitle="2 seats · 2 namespaces" onClick={() => {}}
+                details={<div style={{ fontSize: 12, color: studio.textMuted }}>carol, coder · write on release-notes</div>} />
+            <ListRow dense expanded={false} title="writers" subtitle="2 seats · 1 namespace" onClick={() => {}} />
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', fontSize: 12 }}>
                 <StatusDot color={studio.success} label="Active" labelTone="text" size={7} />
                 <StatusDot color={studio.warning} label="Draining" labelTone="text" size={7} />

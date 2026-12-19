@@ -103,8 +103,8 @@ describe('ListRow', () => {
         rerender(<ListRow title="reviewers" subtitle="2 seats" expanded details={<p>the seats</p>} onClick={onClick} />);
         const open = screen.getByRole('button', { name: /reviewers/ });
         expect(open).toHaveAttribute('aria-expanded', 'true');
-        const region = screen.getByRole('region');
-        expect(open.getAttribute('aria-controls')).toBe(region.id);
+        const region = document.getElementById(open.getAttribute('aria-controls')!);
+        expect(region).not.toBeNull();
         expect(region).toHaveTextContent('the seats');
     });
 
@@ -118,9 +118,83 @@ describe('ListRow', () => {
         expect(rename).toHaveBeenCalled();
     });
 
-    it('an ordinary row has no aria-expanded', () => {
+    it('an ordinary row has no aria-expanded and calls no hook', () => {
+        const useId = vi.spyOn(React, 'useId');
         render(<ListRow title="acme" onClick={() => {}} />);
         expect(screen.getByRole('button')).not.toHaveAttribute('aria-expanded');
+        expect(useId).not.toHaveBeenCalled();
+        useId.mockRestore();
+    });
+
+    it('an expandable row with no trailing control is still one button and a block', () => {
+        const { container } = render(<ListRow title="reviewers" expanded={false} onClick={() => {}} />);
+        expect(screen.getAllByRole('button')).toHaveLength(1);
+        expect(container.querySelector('.tux-xrow')).not.toBeNull();
+    });
+
+    it('the chevron leads the row, faint, and turns when open', () => {
+        const { container, rerender } = render(<ListRow title="reviewers" expanded={false} onClick={() => {}} />);
+        const closed = container.querySelector('svg.tux-chevron') as SVGElement;
+        expect(closed).not.toBeNull();
+        expect(closed.style.transform).toBe('none');
+        expect(closed.style.color).toContain('--studio-text-faint');
+        rerender(<ListRow title="reviewers" expanded onClick={() => {}} />);
+        expect((container.querySelector('svg.tux-chevron') as SVGElement).style.transform).toBe('rotate(90deg)');
+    });
+
+    it('open, the block takes the selected step; closed, the tone step', () => {
+        const { container, rerender } = render(<ListRow title="t" expanded={false} tone="panel" onClick={() => {}} />);
+        const block = () => container.querySelector('.tux-xrow') as HTMLElement;
+        expect(block().style.background).toContain('--studio-panel');
+        rerender(<ListRow title="t" expanded={false} onClick={() => {}} />);
+        expect(block().style.background).toContain('--studio-card');
+        rerender(<ListRow title="t" expanded onClick={() => {}} />);
+        expect(block().style.background).toContain('--studio-selected');
+        expect(block()).toHaveClass('tux-xrow-open');
+    });
+
+    it('open with no details (or a false one) has no region and no aria-controls', () => {
+        const { container, rerender } = render(<ListRow title="t" expanded onClick={() => {}} />);
+        expect(screen.getByRole('button')).not.toHaveAttribute('aria-controls');
+        rerender(<ListRow title="t" expanded details={false} onClick={() => {}} />);
+        expect(screen.getByRole('button')).not.toHaveAttribute('aria-controls');
+        expect(container.querySelectorAll('.tux-xrow > div')).toHaveLength(1);
+    });
+
+    it('the details are no landmark', () => {
+        render(<ListRow title="t" expanded details={<p>x</p>} onClick={() => {}} />);
+        expect(screen.queryByRole('region')).toBeNull();
+    });
+
+    it('a disabled expandable row cannot be pressed and takes no hover', () => {
+        const onClick = vi.fn();
+        const { container } = render(<ListRow title="t" expanded={false} disabled onClick={onClick} />);
+        const button = screen.getByRole('button');
+        expect(button).toBeDisabled();
+        fireEvent.click(button);
+        expect(onClick).not.toHaveBeenCalled();
+        expect(container.querySelector('.tux-xrow-head')).toBeNull();
+    });
+
+    it('an open subtitle wraps; a closed one stays on one line', () => {
+        const { rerender } = render(<ListRow title="t" subtitle="a long line" expanded={false} onClick={() => {}} />);
+        expect(screen.getByText('a long line').style.whiteSpace).toBe('nowrap');
+        rerender(<ListRow title="t" subtitle="a long line" expanded onClick={() => {}} />);
+        expect(screen.getByText('a long line').style.whiteSpace).toBe('normal');
+    });
+
+    it('dense takes the dense padding', () => {
+        render(<ListRow title="t" dense expanded={false} onClick={() => {}} />);
+        expect(screen.getByRole('button').style.padding).toBe('8px 10px');
+    });
+
+    it('id names the row for a deep link, on every kind of row', () => {
+        const { container, rerender } = render(<ListRow id="team-reviewers" title="t" expanded={false} onClick={() => {}} />);
+        expect(container.querySelector('#team-reviewers')).toHaveClass('tux-xrow');
+        rerender(<ListRow id="team-reviewers" title="t" onClick={() => {}} />);
+        expect(container.querySelector('#team-reviewers')).toHaveClass('tux-list-row');
+        rerender(<ListRow id="team-reviewers" title="t" />);
+        expect(container.querySelector('#team-reviewers')).toHaveClass('tux-list-row');
     });
 
     it('ListRows with a label is a list', () => {

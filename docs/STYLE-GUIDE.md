@@ -476,9 +476,28 @@ phone when it is that narrow.
 | `ThemeScope` | `themeId`, `paint` (true) |
 | `ThemeProvider` | existing `theme`, plus `choice` (true or `{ themes, themeId, defaultThemeId, onChange, storageKey, allowSystem, target }`) and `themeStyles` |
 | `PageHeader` | `title`, `description`, `eyebrow`, `actions`, `level` (1), `padding` ('20px 24px 8px'). Actions drop under the text below 560px of its own width |
-| `ListRow` | `leading`, `title`, `titleMono`, `subtitle`, `meta`, `trailing` (controls, outside the row's button), `onClick` (the body becomes one button), `active` (aria-current, `selected` + accent bar), `disabled`, `tone` ('card'\|'panel'), `dense`, `ariaLabel`, `tooltip`. `ListRows`: `gap` (8), `padding`, `label` (makes it a list) |
+| `ListRow` | `leading`, `title`, `titleMono`, `subtitle`, `meta`, `trailing` (controls, outside the row's button), `onClick` (the body becomes one button), `active` (aria-current, `selected` + accent bar), `disabled`, `tone` ('card'\|'panel'), `dense`, `ariaLabel`, `tooltip`, `id` (the row element's id, for a deep link), `expanded` (makes the row a disclosure; see below), `details` (what an open row shows under it). `ListRows`: `gap` (8), `padding`, `label` (makes it a list) |
 | `EmptyState` | `title`, `description`, `icon`, `action`, `plain` (no outline), `padding` |
 | `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look |
+
+Changes to existing components (0.21.0): a list row opens in place.
+
+- `ListRow` takes `expanded` and `details`. With `expanded` set (true or
+  false), the row is a disclosure: a chevron leads it and turns when
+  open; the body button has `aria-expanded`, and `aria-controls` while
+  details show; Enter or Space toggles it. The page owns the state and
+  toggles it in `onClick`, so several rows can be open at once.
+- Open, the row and its details are one block on `selected`, one step up
+  from the row's `tone`. Hover marks only the row's head. `active` does
+  not apply to an expandable row.
+- `details` holds what a person needs to act on the item. Long detail
+  (a full list of indexes) stays one click deeper. Changes still open a
+  dialog.
+- `id` names the row element, so `#<id>` reaches it. The page reads the
+  link and sets `expanded`.
+- A row without `expanded` is unchanged.
+- The peer floor is React 18 (`react`, `react-dom` `>=18.0.0`): several
+  components already used `useId`.
 
 Changes to existing components (0.20.0): form rows line up.
 

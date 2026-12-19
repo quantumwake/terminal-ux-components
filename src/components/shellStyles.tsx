@@ -40,6 +40,11 @@ export const SHELL_CSS = `
 .tux-list-row-click:hover:not(:disabled){background:var(--studio-selected,#2b2520)!important;box-shadow:inset 0 0 0 1px var(--studio-dashed,#3a342e)!important}
 .tux-list-row-click[aria-current="true"]:hover{box-shadow:inset 3px 0 0 var(--studio-accent,#e8743b),inset 0 0 0 1px var(--studio-dashed,#3a342e)!important}
 @media (prefers-reduced-motion:reduce){.tux-list-row{transition:none}}
+.tux-chevron{transition:transform .15s ease-out}
+@media (prefers-reduced-motion:reduce){.tux-chevron{transition:none}}
+.tux-xrow:has(> .tux-xrow-head:hover){box-shadow:inset 0 0 0 1px var(--studio-dashed,#3a342e)!important}
+.tux-xrow:not(.tux-xrow-open):has(> .tux-xrow-head:hover){background:var(--studio-selected,#2b2520)!important}
+.tux-xrow-sub-open{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .tux-page-head{container-type:inline-size;container-name:tuxpagehead}
 @container tuxpagehead (max-width:560px){.tux-page-row{flex-direction:column;align-items:stretch!important}.tux-page-actions{justify-content:flex-start!important}}
 .tux-topnav{scrollbar-width:none}
