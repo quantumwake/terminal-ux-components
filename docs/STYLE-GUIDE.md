@@ -504,26 +504,39 @@ Changes to existing components (0.21.0): a list row opens in place.
   is the row's index, so an open row follows its place: pass a `rowKey`
   for any table that sorts, filters or pages. The details are one
   full-width row (`<tr><td colSpan>`) right under the row.
-  - The caller owns the state and toggles it in `onRowClick`. With
-    `onRowClick` set, a row is a tab stop (tabIndex 0); Enter or Space on
-    the row itself call `onRowClick` (a key pressed in a button inside the
-    row stays with that button). The row has `aria-expanded`, and
-    `aria-controls` naming the details row while details show. Without
-    `onRowClick` the rows still show their open state but do not toggle.
+  - The caller owns the state and toggles it in `onRowClick`. The
+    chevron is a real button (`type="button"`) with `aria-expanded`, and
+    `aria-controls` naming the details row while details show. Its name is
+    the row's label: `rowLabel`, else the first cell's text. Enter or Space
+    on it, or a click, calls `onRowClick` once. A click anywhere on the row
+    still calls it (the mouse shortcut). The `<tr>` is not a tab stop and
+    carries no `aria-expanded`. Without `onRowClick` the button is disabled:
+    the rows show their open state but do not toggle.
+  - Keyboard: the tab stops are the box (when selection or paging is on),
+    the checkboxes, and one button per row. The box's keys (arrows, Home,
+    End, Page keys, Space to select) work only when the event comes from the
+    box or a body row; a key in a control or in the details row belongs to
+    that control.
   - The chevron sits in the first cell, before its content, so the header
     and the columns stay as they are, and a stacked row (`stack`) keeps its
-    first cell as the heading. The details row stays under the stacked
-    row, as one block with it.
+    first cell as the heading (the chevron follows the column's `align`
+    outside stack mode). The details row stays under the stacked row, as
+    one block with it, at the row's content width.
   - Studio look: an open row and its details row are one block on
     `ground`, one step down from the frame's `panel`. Cards and rows
     placed in the details keep their own step (`card`). No rule between
-    the row and its details; hover marks closed rows only. Terminal look:
-    the open row and its details take the `surface` background (the
-    header's), with no other change.
+    the row and its details; hover marks closed rows only. An active row
+    keeps its accent bar, and a checked one takes `rowSelected` (row and
+    details). Terminal look: the open row and its details take the
+    `surface` background (the header's); a checked row keeps its own.
+    The details take the visible width of the box through a size container
+    wrapped around the table (only with `renderDetails`), so a classic
+    scrollbar cannot widen the table.
   - A click in a `rowActions` cell or inside the details never toggles.
   - `rowId(row, index)` sets the `<tr>`'s id, for a deep link: the page
     reads `#<id>` and adds the key to `expandedKeys`. It also names the row
-    for `aria-activedescendant` when the table has selection or paging.
+    for `aria-activedescendant` when the table has selection or paging (an
+    empty string counts as no id).
   - With no `renderDetails` the table is unchanged, byte for byte.
 - The peer floor is React 18 (`react`, `react-dom` `>=18.0.0`): several
   components already used `useId`.

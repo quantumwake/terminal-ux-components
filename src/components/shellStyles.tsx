@@ -35,6 +35,8 @@ export const SHELL_CSS = `
 .tux-stack td[data-label=""]{justify-content:flex-end}
 .tux-stack tr.tux-xdetails{padding-top:0}
 .tux-stack tr.tux-xdetails td{padding:0!important}
+.tux-stack .tux-xwrap{width:auto!important;position:static!important}
+.tux-stack td > .tux-xcell{justify-content:flex-start!important}
 }
 .tux-row-click{cursor:pointer}
 .tux-row-click:hover{background:var(--studio-row-selected,#221d19)}

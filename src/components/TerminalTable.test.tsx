@@ -483,6 +483,30 @@ describe('TerminalTable — rows that open in place', () => {
         );
     }
     const rowEl = (id: string) => document.getElementById(`row-${id}`) as HTMLElement;
+    const toggleOf = (id: string) => rowEl(id).querySelector('button[aria-expanded]') as HTMLButtonElement;
+    const detailsOf = (id: string) => document.getElementById(toggleOf(id).getAttribute('aria-controls')!) as HTMLElement;
+    // Selection on, the box focused: a host with a chevron button per row, an input, a button and a textarea in the details.
+    function WithControls({ look, onSave = () => {}, withSelection = true, initial = ['1'] }: { look?: 'studio'; onSave?: () => void; withSelection?: boolean; initial?: string[] }) {
+        const [open, setOpen] = useState(new Set<string>(initial));
+        const [sel, setSel] = useState(new Set<string>());
+        return (
+            <>
+                <TerminalTable
+                    look={look}
+                    columns={columns}
+                    rows={page1}
+                    rowKey={rowKey}
+                    rowId={(r) => `row-${r.id}`}
+                    expandedKeys={open}
+                    onRowClick={(r) => setOpen((prev) => { const n = new Set(prev); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })}
+                    selectedKeys={withSelection ? sel : undefined}
+                    onSelectionChange={withSelection ? setSel : undefined}
+                    renderDetails={() => (<><input data-testid="in" /><textarea data-testid="ta" defaultValue="a" /><button type="button" onClick={onSave}>save</button></>)}
+                />
+                <output data-testid="sel">{Array.from(sel).join(',')}</output>
+            </>
+        );
+    }
 
     it('shows details only for open rows, and toggles on click', () => {
         render(<Open />);
@@ -497,16 +521,49 @@ describe('TerminalTable — rows that open in place', () => {
         expect(screen.queryByText('detail of alpha')).toBeNull();
     });
 
-    it('opens a row from the keyboard: tab stop, Enter and Space', () => {
+    it('opens a row from its chevron button: click, Enter and Space on a native button', () => {
+        const onRowClick = vi.fn();
+        render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={[]} renderDetails={() => 'x'} onRowClick={onRowClick} />);
+        fireEvent.click(toggleOf('2'));
+        expect(onRowClick).toHaveBeenCalledTimes(1); // the click bubbles to the row once: no double toggle
+        expect(onRowClick).toHaveBeenCalledWith(page1[1], 1);
+        fireEvent.click(rowEl('2'));
+        expect(onRowClick).toHaveBeenCalledTimes(2); // the row stays the mouse shortcut
+    });
+
+    it('toggles from the keyboard through a native button, and the row is not a tab stop', () => {
+        // jsdom does not turn Enter or Space into a click; a native button does it in a browser.
+        // So: the control is a real button the table leaves alone, and the row has no key handler of its own.
         render(<Open />);
-        const row = rowEl('2');
-        expect(row).toHaveAttribute('tabindex', '0');
-        fireEvent.keyDown(row, { key: 'Enter' });
+        const button = toggleOf('2');
+        expect(button.tagName).toBe('BUTTON');
+        expect(button).toHaveAttribute('type', 'button');
+        expect(rowEl('2')).not.toHaveAttribute('tabindex');
+        for (const key of ['Enter', ' ']) expect(fireEvent.keyDown(button, { key })).toBe(true);
+        expect(screen.queryByText('detail of bravo')).toBeNull(); // a key on the row itself toggles nothing
+        fireEvent.keyDown(rowEl('2'), { key: 'Enter' });
+        fireEvent.keyDown(rowEl('2'), { key: ' ' });
+        expect(screen.queryByText('detail of bravo')).toBeNull();
+        fireEvent.click(button);
         expect(screen.getByText('detail of bravo')).toBeInTheDocument();
-        fireEvent.keyDown(row, { key: ' ' });
-        expect(screen.queryByText('detail of bravo')).toBeNull();
-        fireEvent.keyDown(row, { key: 'a' });
-        expect(screen.queryByText('detail of bravo')).toBeNull();
+    });
+
+    it('the tab stops are the box, the checkboxes and one button per row', () => {
+        render(<WithControls initial={[]} />);
+        const stops = Array.from(document.querySelectorAll<HTMLElement>('[tabindex="0"], button:not(:disabled), input:not(:disabled)'));
+        expect(stops.filter((e) => e.getAttribute('role') === 'group')).toHaveLength(1);
+        expect(stops.filter((e) => e.tagName === 'TR')).toHaveLength(0);
+        expect(stops.filter((e) => e.matches('input[type=checkbox]'))).toHaveLength(4); // header + 3 rows
+        expect(stops.filter((e) => e.matches('button[aria-expanded]'))).toHaveLength(3);
+        expect(document.querySelectorAll('tbody tr[tabindex]')).toHaveLength(0);
+    });
+
+    it('names the button by the row label: rowLabel, else the first cell', () => {
+        const { unmount } = render(<Open />);
+        expect(toggleOf('1')).toHaveAccessibleName('1');
+        unmount();
+        render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={[]} renderDetails={() => 'x'} onRowClick={() => {}} rowLabel={(r) => `row ${r.name}`} />);
+        expect(toggleOf('1')).toHaveAccessibleName('row alpha');
     });
 
     it('leaves a key pressed inside the row to the control that has it', () => {
@@ -516,26 +573,103 @@ describe('TerminalTable — rows that open in place', () => {
         expect(screen.getByText('detail of alpha')).toBeInTheDocument();
     });
 
-    it('sets aria-expanded always, and aria-controls only while details show', () => {
+    it('puts aria-expanded on the button, never on the row; aria-controls only while details show', () => {
         render(<Open initial={['1']} />);
-        const closed = rowEl('2');
-        expect(closed).toHaveAttribute('aria-expanded', 'false');
-        expect(closed).not.toHaveAttribute('aria-controls');
-        const open = rowEl('1');
-        expect(open).toHaveAttribute('aria-expanded', 'true');
-        const cell = document.getElementById(open.getAttribute('aria-controls')!)!;
+        for (const id of ['1', '2']) {
+            expect(rowEl(id)).not.toHaveAttribute('aria-expanded');
+            expect(rowEl(id)).not.toHaveAttribute('aria-controls');
+        }
+        expect(toggleOf('2')).toHaveAttribute('aria-expanded', 'false');
+        expect(toggleOf('2')).not.toHaveAttribute('aria-controls');
+        expect(toggleOf('1')).toHaveAttribute('aria-expanded', 'true');
+        const cell = detailsOf('1');
         expect(cell).not.toBeNull();
         expect(cell.tagName).toBe('TR');
         expect(cell).toHaveTextContent('detail of alpha');
         expect(cell.querySelector('td')).toHaveAttribute('colspan', '2');
-        expect(cell.previousElementSibling).toBe(open);
+        expect(cell.previousElementSibling).toBe(rowEl('1'));
     });
 
     it('gives an open row with empty details aria-expanded but no details row', () => {
         render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={['1']} onRowClick={() => {}} renderDetails={() => null} />);
-        expect(rowEl('1')).toHaveAttribute('aria-expanded', 'true');
-        expect(rowEl('1')).not.toHaveAttribute('aria-controls');
+        expect(toggleOf('1')).toHaveAttribute('aria-expanded', 'true');
+        expect(toggleOf('1')).not.toHaveAttribute('aria-controls');
         expect(document.querySelectorAll('tbody tr')).toHaveLength(3);
+    });
+
+    it('colSpan covers the selection column and the actions column', () => {
+        const { unmount } = render(<WithControls />);
+        expect(detailsOf('1').querySelector('td')).toHaveAttribute('colspan', '3');
+        unmount();
+        render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} selectedKeys={[]} onSelectionChange={() => {}} rowActions={() => 'a'} expandedKeys={['1']} onRowClick={() => {}} renderDetails={() => 'x'} />);
+        expect(detailsOf('1').querySelector('td')).toHaveAttribute('colspan', '4');
+    });
+
+    it('typing in an input inside the details changes no selection', () => {
+        render(<WithControls />);
+        fireEvent.keyDown(screen.getByRole('group'), { key: 'ArrowDown' }); // the table's cursor is on row 1
+        const input = screen.getByTestId('in');
+        for (const key of ['a', ' ', 'b', ' ']) expect(fireEvent.keyDown(input, { key }), key).toBe(true); // not prevented: the character types
+        expect(screen.getByTestId('sel')).toHaveTextContent('');
+    });
+
+    it('Space on a button inside the details is left to the button, and selects nothing', () => {
+        render(<WithControls />);
+        fireEvent.keyDown(screen.getByRole('group'), { key: 'ArrowDown' });
+        // Not prevented, so the browser clicks the native button.
+        expect(fireEvent.keyDown(screen.getByText('save'), { key: ' ' })).toBe(true);
+        expect(screen.getByTestId('sel')).toHaveTextContent('');
+    });
+
+    it('Space on the chevron button is left to the button, and does not select the row', () => {
+        render(<WithControls initial={[]} />);
+        fireEvent.keyDown(screen.getByRole('group'), { key: 'ArrowDown' });
+        expect(fireEvent.keyDown(toggleOf('1'), { key: ' ' })).toBe(true);
+        expect(screen.getByTestId('sel')).toHaveTextContent('');
+        fireEvent.click(toggleOf('1'));
+        expect(toggleOf('1')).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('arrow, Home, End and Page keys in a textarea inside the details are not taken', () => {
+        const onPageChange = vi.fn();
+        render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} page={1} pageSize={3} total={9} onPageChange={onPageChange} expandedKeys={['1']} onRowClick={() => {}} renderDetails={() => <textarea data-testid="ta" />} />);
+        const ta = screen.getByTestId('ta');
+        for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'PageDown', 'PageUp', ' ']) {
+            const notPrevented = fireEvent.keyDown(ta, { key });
+            expect(notPrevented, key).toBe(true);
+        }
+        expect(onPageChange).not.toHaveBeenCalled();
+        expect(screen.getByRole('group')).not.toHaveAttribute('aria-activedescendant');
+    });
+
+    it('the box and a body row still own the table keys', () => {
+        const { unmount } = render(<WithControls />);
+        const group = screen.getByRole('group');
+        expect(fireEvent.keyDown(group, { key: 'ArrowDown' })).toBe(false);
+        expect(group).toHaveAttribute('aria-activedescendant', 'row-1');
+        fireEvent.keyDown(group, { key: ' ' });
+        expect(screen.getByTestId('sel')).toHaveTextContent('1');
+        expect(fireEvent.keyDown(rowEl('2'), { key: 'ArrowDown' })).toBe(false);
+        expect(group).toHaveAttribute('aria-activedescendant', 'row-2');
+        unmount();
+    });
+
+    it('a key from a checkbox or the details row is not the box\'s', () => {
+        render(<WithControls />);
+        const group = screen.getByRole('group');
+        expect(fireEvent.keyDown(screen.getByLabelText('Select 1'), { key: 'ArrowDown' })).toBe(true);
+        expect(fireEvent.keyDown(detailsOf('1'), { key: 'ArrowDown' })).toBe(true);
+        expect(group).not.toHaveAttribute('aria-activedescendant');
+    });
+
+    it('rowId returning an empty string falls back to the generated id', () => {
+        render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={() => ''} selectedKeys={[]} onSelectionChange={() => {}} />);
+        const group = screen.getByRole('group');
+        fireEvent.keyDown(group, { key: 'ArrowDown' });
+        const id = group.getAttribute('aria-activedescendant');
+        expect(id).toBeTruthy();
+        expect(document.getElementById(id!)).toBe(document.querySelector('tbody tr'));
+        expect(document.querySelector('tbody tr[id=""]')).toBeNull();
     });
 
     it('does not toggle from a rowActions cell', () => {
@@ -582,7 +716,7 @@ describe('TerminalTable — rows that open in place', () => {
     it('studio look: an open row and its details sit one step down, and a closed row keeps its own', () => {
         render(<Open look="studio" initial={['1']} />);
         expect(rowEl('1').style.background).toContain('--studio-ground');
-        expect(document.getElementById(rowEl('1').getAttribute('aria-controls')!)!.style.background).toContain('--studio-ground');
+        expect(detailsOf('1').style.background).toContain('--studio-ground');
         expect(rowEl('2').style.background).toBe('');
         expect(rowEl('1').style.borderBottom).toBe(''); // one block: no rule between
     });
@@ -590,7 +724,7 @@ describe('TerminalTable — rows that open in place', () => {
     it('stack mode: the details still show under the stacked row', () => {
         const { container } = render(<Open look="studio" stack initial={['2']} />);
         expect(container.querySelector('table')!.className).toBe('tux-stack');
-        const details = document.getElementById(rowEl('2').getAttribute('aria-controls')!)!;
+        const details = detailsOf('2');
         expect(details.className).toBe('tux-xdetails');
         expect(details.previousElementSibling).toBe(rowEl('2'));
         expect(screen.getByText('detail of bravo')).toBeInTheDocument();
@@ -613,10 +747,119 @@ describe('TerminalTable — rows that open in place', () => {
         expect(wrap.style.width).toMatch(/-\s?32px|- 32px/);
     });
 
+    it('studio: the size container is a wrapper around the table, only with renderDetails', () => {
+        const { container, unmount } = render(<Open look="studio" initial={['1']} />);
+        const table = container.querySelector('table')!;
+        const wrapper = table.parentElement as HTMLElement;
+        expect(wrapper.style.containerType).toBe('inline-size');
+        const scroller = wrapper.parentElement as HTMLElement;
+        expect(scroller.style.containerType).toBe(''); // not the scroll box: 100cqi there counts a classic scrollbar
+        expect(scroller.style.overflow).toBe('auto');
+        expect(wrapper.contains(screen.getByTestId('d-1'))).toBe(true); // 100cqi in the details reads this wrapper
+        unmount();
+        const plain = render(<TerminalTable look="studio" columns={columns} rows={page1} rowKey={rowKey} />);
+        const t = plain.container.querySelector('table')!;
+        expect((t.parentElement as HTMLElement).style.overflow).toBe('auto'); // table sits straight in the scroll box
+    });
+
+    it('stack mode: the details wrapper and the first cell drop their pinned layout', () => {
+        render(<Open look="studio" stack initial={['1']} />);
+        expect(screen.getByTestId('d-1').parentElement).toHaveClass('tux-xwrap');
+        const css = Array.from(document.querySelectorAll('style')).map((e) => e.textContent).join('');
+        expect(css).toMatch(/\.tux-stack \.tux-xwrap\{width:auto!important;position:static!important\}/);
+        expect(css).toMatch(/\.tux-stack td > \.tux-xcell\{justify-content:flex-start!important\}/);
+    });
+
+    it('the chevron cell follows the first column\'s align', () => {
+        const cell = (align?: 'left' | 'right' | 'center') => {
+            const { container, unmount } = render(<TerminalTable columns={[{ key: 'id', label: 'ID', align }, { key: 'name' }]} rows={page1} rowKey={rowKey} expandedKeys={[]} renderDetails={() => 'x'} onRowClick={() => {}} />);
+            const v = (container.querySelector('.tux-xcell') as HTMLElement).style.justifyContent;
+            unmount();
+            return v;
+        };
+        expect(cell()).toBe('flex-start');
+        expect(cell('left')).toBe('flex-start');
+        expect(cell('right')).toBe('flex-end');
+        expect(cell('center')).toBe('center');
+    });
+
+    it('studio: an open row keeps the active accent bar, and a checked open row its own step', () => {
+        const Rows = (p: { selected?: string[]; active?: string }) => (
+            <TerminalTable look="studio" columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={['1', '2']} renderDetails={() => 'x'} onRowClick={() => {}}
+                selectedKeys={p.selected ?? []} onSelectionChange={() => {}} activeKey={p.active} />
+        );
+        const { unmount } = render(<Rows active="1" />);
+        expect(rowEl('1').style.boxShadow).toContain('inset 3px 0 0');
+        expect(rowEl('1').style.background).toContain('--studio-ground'); // open step, with the bar
+        expect(rowEl('2').style.boxShadow).toBe('');
+        unmount();
+        render(<Rows selected={['1']} />);
+        expect(rowEl('1').style.background).toContain('--studio-row-selected');
+        expect(detailsOf('1').style.background).toContain('--studio-row-selected'); // one block with the row
+        expect(rowEl('2').style.background).toContain('--studio-ground');
+    });
+
+    it('studio: an open row that is active, selected and focused keeps the bar and the focus ring together', () => {
+        render(<TerminalTable look="studio" columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={['1']} renderDetails={() => 'x'} onRowClick={() => {}} selectedKeys={['1']} onSelectionChange={() => {}} activeKey="1" />);
+        fireEvent.keyDown(screen.getByRole('group'), { key: 'ArrowDown' });
+        expect(rowEl('1').style.boxShadow).toContain('inset 3px 0 0');
+        expect(rowEl('1').style.boxShadow).toContain('inset 0 0 0 1px');
+    });
+
+    it('an open focused row keeps its focus ring (studio and terminal)', () => {
+        for (const look of [undefined, 'studio'] as const) {
+            const { unmount } = render(<TerminalTable look={look} columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={['1']} renderDetails={() => 'x'} onRowClick={() => {}} selectedKeys={[]} onSelectionChange={() => {}} />);
+            fireEvent.keyDown(screen.getByRole('group'), { key: 'ArrowDown' });
+            if (look) expect(rowEl('1').style.boxShadow).toContain('inset 0 0 0 1px');
+            else expect(rowEl('1')).toHaveClass('ring-1');
+            unmount();
+        }
+    });
+
+    it('the chevron button carries the focus ring class: tux-focus in the studio look', () => {
+        const { unmount } = render(<Open look="studio" />);
+        expect(toggleOf('1')).toHaveClass('tux-focus');
+        unmount();
+        render(<Open />);
+        expect(toggleOf('1').className).toContain('focus-visible:ring-1');
+    });
+
+    it('studio: the details row draws its bottom rule, except under the last row', () => {
+        const Rows = ({ open }: { open: string[] }) => (
+            <TerminalTable look="studio" columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={open} renderDetails={() => 'x'} onRowClick={() => {}} />
+        );
+        const { unmount } = render(<Rows open={['1', '3']} />);
+        expect(detailsOf('1').style.borderBottom).toContain('--studio-rule');
+        expect(detailsOf('3').style.borderBottom).toBe('');
+        expect(rowEl('3').style.borderBottom).toBe(''); // the last row: the frame closes it
+        unmount();
+        render(<Rows open={['3']} />);
+        expect(rowEl('2').style.borderBottom).toContain('--studio-rule');
+    });
+
+    it('studio: an open last row with no details still has no rule under it, and an open middle row one', () => {
+        render(<TerminalTable look="studio" columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={['2', '3']} renderDetails={(r) => (r.id === '3' ? null : 'x')} onRowClick={() => {}} />);
+        expect(rowEl('3').style.borderBottom).toBe('');
+        expect(rowEl('3').style.background).toBe(''); // no details, so no block
+    });
+
+    it('terminal: an open checked row has one background class, the checked one', () => {
+        const Rows = ({ selected }: { selected: string[] }) => (
+            <TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={['1', '2']} renderDetails={() => 'x'} onRowClick={() => {}} selectedKeys={selected} onSelectionChange={() => {}} />
+        );
+        render(<Rows selected={['1']} />);
+        const bg = (el: HTMLElement) => Array.from(el.classList).filter((c) => c.startsWith('bg-'));
+        expect(bg(rowEl('1'))).toEqual(['bg-midnight-elevated']);
+        expect(bg(detailsOf('1'))).toEqual(['bg-midnight-elevated']);
+        expect(bg(rowEl('2'))).toHaveLength(1); // open, not checked: the open class alone
+        expect(bg(rowEl('2'))).not.toContain('bg-midnight-elevated');
+    });
+
     it('an unclickable table with renderDetails is not a tab stop', () => {
         render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={['1']} renderDetails={() => 'x'} />);
         expect(rowEl('1')).not.toHaveAttribute('tabindex');
-        expect(rowEl('1')).toHaveAttribute('aria-expanded', 'true');
+        expect(toggleOf('1')).toHaveAttribute('aria-expanded', 'true');
+        expect(toggleOf('1')).toBeDisabled(); // nothing to call: no focus stop, the state still reads
     });
 
     it('back-compat: no renderDetails leaves the rows exactly as before', () => {
