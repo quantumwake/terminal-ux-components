@@ -17,6 +17,13 @@ import { ShellStyles } from './shellStyles';
 // `selected`, and `active` (the row open in an inspector) holds that step
 // with a 3px accent bar and aria-current. `trailing` sits outside the
 // button, so a row can carry its own buttons without nesting them.
+//
+// Expandable (`expanded` set, true or false): the row is a disclosure. A
+// chevron leads it and turns when open; the body button carries
+// aria-expanded and aria-controls, and Enter or Space toggles it (a native
+// button). The caller owns the state and toggles it in onClick. Open, the
+// row and its `details` read as one block one step up the ladder
+// (`selected`), the details under the row, inside the same frame.
 
 export interface ListRowProps {
     /** A badge (PersonBadge, AgentBadge) or a 16px icon. */
@@ -49,7 +56,22 @@ export interface ListRowProps {
     ariaLabel?: string;
     /** A tooltip on the row. */
     tooltip?: string;
+    /**
+     * Makes the row a disclosure: false shows it closed, true open with
+     * `details` under it. Leave it undefined for an ordinary row.
+     */
+    expanded?: boolean;
+    /** What an open row shows under it, inside the same block. */
+    details?: React.ReactNode;
 }
+
+// Chevron points right when closed and down when open.
+const Chevron: React.FC<{ open: boolean }> = ({ open }) => (
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false"
+        style={{ flex: 'none', color: studio.textDim, transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 150ms' }}>
+        <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+);
 
 export const ListRow: React.FC<ListRowProps> = ({
     leading,
@@ -66,7 +88,19 @@ export const ListRow: React.FC<ListRowProps> = ({
     outlined = true,
     ariaLabel,
     tooltip,
+    expanded,
+    details,
 }) => {
+    const detailsId = React.useId();
+    if (expanded !== undefined) {
+        return (
+            <ExpandableRow
+                {...{ leading, title, titleMono, subtitle, meta, trailing, onClick, disabled, dense, outlined, ariaLabel, tooltip, details, detailsId }}
+                open={expanded}
+            />
+        );
+    }
+
     const pad = dense ? '8px 10px' : '10px 14px';
     const frame: React.CSSProperties = {
         display: 'flex',
@@ -134,6 +168,61 @@ export const ListRow: React.FC<ListRowProps> = ({
                 {body}
             </button>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 'none' }}>{trailing}</span>
+        </div>
+    );
+};
+
+type ExpandableRowProps = Omit<ListRowProps, 'expanded' | 'active' | 'tone'> & { open: boolean; detailsId: string };
+
+// ExpandableRow is a ListRow with `expanded` set: a chevron, a disclosure
+// button, and the details under it in the same block.
+const ExpandableRow: React.FC<ExpandableRowProps> = ({
+    leading, title, titleMono = false, subtitle, meta, trailing, onClick, disabled = false, dense = false,
+    outlined = true, ariaLabel, tooltip, details, detailsId, open,
+}) => {
+    const pad = dense ? '8px 10px' : '10px 14px';
+    const has = (v: React.ReactNode) => v !== undefined && v !== null && v !== '';
+    return (
+        <div
+            className="tux-list-row tux-list-row-click"
+            style={{
+                minWidth: 0,
+                boxSizing: 'border-box',
+                borderRadius: radius(8),
+                background: open ? studio.selected : studio.card,
+                boxShadow: outlined ? `inset 0 0 0 1px ${studio.line}` : undefined,
+                fontFamily: studio.font,
+                color: studio.text,
+            }}
+        >
+            <ShellStyles />
+            <div style={{ display: 'flex', alignItems: 'center', gap: 0, minWidth: 0, paddingRight: trailing ? (dense ? 8 : 12) : 0 }}>
+                <button
+                    type="button"
+                    className="tux-focus"
+                    aria-expanded={open}
+                    aria-controls={open ? detailsId : undefined}
+                    aria-label={ariaLabel}
+                    title={tooltip}
+                    disabled={disabled}
+                    onClick={onClick}
+                    style={{ display: 'flex', alignItems: 'center', gap: 12, flex: '1 1 auto', minWidth: 0, padding: pad, border: 0, borderRadius: radius(8), background: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: disabled ? 'default' : 'pointer', opacity: disabled ? 0.5 : 1 }}
+                >
+                    <Chevron open={open} />
+                    {leading ? <span aria-hidden="true" style={{ display: 'inline-flex', flex: 'none', color: open ? studio.accent : studio.textFaint }}>{leading}</span> : null}
+                    <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: '1 1 auto' }}>
+                        <span style={{ fontFamily: titleMono ? studio.mono : studio.font, fontSize: titleMono ? 13 : 14, fontWeight: titleMono ? 400 : 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>
+                        {has(subtitle) ? <span style={{ fontSize: 12, color: studio.textFaint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: open ? 'normal' : 'nowrap' }}>{subtitle}</span> : null}
+                    </span>
+                    {has(meta) ? <span style={{ flex: 'none', fontSize: 12, color: studio.textMuted, whiteSpace: 'nowrap' }}>{meta}</span> : null}
+                </button>
+                {trailing ? <span style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 'none' }}>{trailing}</span> : null}
+            </div>
+            {open && has(details) ? (
+                <div id={detailsId} role="region" style={{ padding: dense ? '4px 10px 10px' : '4px 14px 14px', minWidth: 0 }}>
+                    {details}
+                </div>
+            ) : null}
         </div>
     );
 };

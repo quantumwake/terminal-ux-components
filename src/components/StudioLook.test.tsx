@@ -90,6 +90,39 @@ describe('ListRow', () => {
         expect(screen.getByText('ns_01H…').style.fontFamily).toContain('IBM Plex Mono');
     });
 
+    it('an expandable row is a disclosure: chevron, aria-expanded, details only when open', () => {
+        const onClick = vi.fn();
+        const { rerender } = render(<ListRow title="reviewers" subtitle="2 seats" expanded={false} details={<p>the seats</p>} onClick={onClick} />);
+        const button = screen.getByRole('button', { name: /reviewers/ });
+        expect(button).toHaveAttribute('aria-expanded', 'false');
+        expect(button).not.toHaveAttribute('aria-controls');
+        expect(screen.queryByText('the seats')).toBeNull();
+        fireEvent.click(button);
+        expect(onClick).toHaveBeenCalledTimes(1);
+
+        rerender(<ListRow title="reviewers" subtitle="2 seats" expanded details={<p>the seats</p>} onClick={onClick} />);
+        const open = screen.getByRole('button', { name: /reviewers/ });
+        expect(open).toHaveAttribute('aria-expanded', 'true');
+        const region = screen.getByRole('region');
+        expect(open.getAttribute('aria-controls')).toBe(region.id);
+        expect(region).toHaveTextContent('the seats');
+    });
+
+    it('an expandable row keeps its controls outside the disclosure button', () => {
+        const rename = vi.fn();
+        render(<ListRow title="reviewers" expanded={false} onClick={() => {}} trailing={<button type="button" onClick={rename}>Rename</button>} />);
+        const buttons = screen.getAllByRole('button');
+        expect(buttons).toHaveLength(2);
+        expect(buttons[0].contains(buttons[1])).toBe(false);
+        fireEvent.click(buttons[1]);
+        expect(rename).toHaveBeenCalled();
+    });
+
+    it('an ordinary row has no aria-expanded', () => {
+        render(<ListRow title="acme" onClick={() => {}} />);
+        expect(screen.getByRole('button')).not.toHaveAttribute('aria-expanded');
+    });
+
     it('ListRows with a label is a list', () => {
         render(<ListRows label="Organizations"><ListRow title="a" /><ListRow title="b" /></ListRows>);
         expect(screen.getAllByRole('listitem')).toHaveLength(2);

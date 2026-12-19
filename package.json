@@ -1,6 +1,6 @@
 {
   "name": "@quantumwake/terminal-ux-components",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": "Terminal-style React components and a themeable console shell: tables, forms, menus, dialogs, splits, windows, ten themes.",
   "license": "MIT",
   "author": "QuantumWake",
