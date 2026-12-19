@@ -33,6 +33,8 @@ export const SHELL_CSS = `
 .tux-stack td[data-label]:not(:first-child){display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px}
 .tux-stack td[data-label]:not(:first-child)::before{content:attr(data-label);flex:none;color:var(--studio-text-faint,#a39a90);font-family:"IBM Plex Sans",sans-serif;font-size:12px}
 .tux-stack td[data-label=""]{justify-content:flex-end}
+.tux-stack tr.tux-xdetails{padding-top:0}
+.tux-stack tr.tux-xdetails td{padding:0!important}
 }
 .tux-row-click{cursor:pointer}
 .tux-row-click:hover{background:var(--studio-row-selected,#221d19)}
@@ -45,8 +47,6 @@ export const SHELL_CSS = `
 .tux-xrow:has(> .tux-xrow-head:hover){box-shadow:inset 0 0 0 1px var(--studio-dashed,#3a342e)!important}
 .tux-xrow:not(.tux-xrow-open):has(> .tux-xrow-head:hover){background:var(--studio-selected,#2b2520)!important}
 .tux-xrow-sub-open{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
-.tux-stack tr.tux-xdetails{padding-top:0}
-.tux-stack tr.tux-xdetails td{padding:0!important}
 .tux-page-head{container-type:inline-size;container-name:tuxpagehead}
 @container tuxpagehead (max-width:560px){.tux-page-row{flex-direction:column;align-items:stretch!important}.tux-page-actions{justify-content:flex-start!important}}
 .tux-topnav{scrollbar-width:none}
