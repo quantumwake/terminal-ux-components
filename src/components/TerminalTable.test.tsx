@@ -596,6 +596,13 @@ describe('TerminalTable — rows that open in place', () => {
         expect(screen.getByText('detail of bravo')).toBeInTheDocument();
     });
 
+    it('wraps the details so that wide details cannot widen the table', () => {
+        render(<Open initial={['1']} />);
+        const wrap = screen.getByTestId('d-1').parentElement as HTMLElement;
+        expect(wrap.style.width).toBe('0px');
+        expect(wrap.style.minWidth).toBe('100%');
+    });
+
     it('an unclickable table with renderDetails is not a tab stop', () => {
         render(<TerminalTable columns={columns} rows={page1} rowKey={rowKey} rowId={(r) => `row-${r.id}`} expandedKeys={['1']} renderDetails={() => 'x'} />);
         expect(rowEl('1')).not.toHaveAttribute('tabindex');
