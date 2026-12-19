@@ -498,6 +498,11 @@ Changes to existing components (0.21.0): a list row opens in place.
 - `id` names the row element, so `#<id>` reaches it. The page reads the
   link and sets `expanded`.
 - A row without `expanded` is unchanged.
+- `TerminalTable` with selection or paging: the table's keys (arrows,
+  Home, End, the Page keys, Space to select) act only when focus is on the
+  table box or a body row. Before, a key pressed on a row checkbox, a sort
+  button or any control in a cell also moved the table's active row (and
+  Space also toggled it). The DOM is unchanged.
 - `TerminalTable` rows open in place the same way. `renderDetails(row,
   index)` turns it on; `expandedKeys` (a Set or an array, compared as
   strings with `rowKey`) names the open rows. Without a `rowKey` the key
