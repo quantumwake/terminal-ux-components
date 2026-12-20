@@ -35,6 +35,8 @@ export interface GroupToggleProps {
 }
 
 // GroupToggle is the count button. TerminalTable's `rowGroup` draws the same one.
+// Below 640px of window width the noun is hidden ("14", not "14 sponsored"),
+// so the row's title keeps its room; give `ariaLabel` so the name stays whole.
 // A click on it never reaches the row under it (stopPropagation), so it never
 // opens the row's details.
 export const GroupToggle: React.FC<GroupToggleProps> = ({ count, open, onToggle, noun, ariaLabel, controls }) => (
@@ -65,7 +67,7 @@ export const GroupToggle: React.FC<GroupToggleProps> = ({ count, open, onToggle,
         }}
     >
         <Chevron open={open} />
-        <span>{noun ? `${count} ${noun}` : count}</span>
+        <span>{count}{noun ? <span className="tux-group-noun"> {noun}</span> : null}</span>
     </button>
 );
 
