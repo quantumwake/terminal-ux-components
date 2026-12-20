@@ -21,6 +21,11 @@
 // disclosure list. See the comment on those props; the caller owns which
 // rows are open, and toggles them in `onRowClick`.
 //
+// Rows can also be a tree (`rowDepth`, `rowGroup`, `onGroupToggle`): the
+// host passes the rows already in tree order (groupTree and flattenTree
+// build it), and the table indents a child row and puts a count button in
+// a parent row's first cell. Keys, selection and paging see one flat list.
+//
 // Pass NONE of the new props and the DOM is byte-for-byte the table of
 // v0.3.12 — same single scrolling <div>, same class strings, no checkbox
 // column, no footer, no tab stop. See TerminalTable.test.tsx ("back-compat").
@@ -32,6 +37,8 @@ import { TerminalSelect } from './TerminalSelect';
 import { studio, radius } from '../theme/studio';
 import { ShellStyles } from './shellStyles';
 import { Chevron } from './ListRow';
+import { GroupToggle } from './ListGroup';
+import { SortControl } from './SortControl';
 
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
@@ -113,6 +120,23 @@ export interface TerminalTableProps<T> {
      * or pages. Only used with `renderDetails`.
      */
     expandedKeys?: ReadonlySet<React.Key> | React.Key[];
+    /**
+     * A tree's depth per row: 0 (or nothing) for a top-level row, 1 for a row
+     * under it, and so on. The first cell is indented, with a `line` rule at
+     * its left; stacked (a phone), the whole row is indented. The host passes
+     * the rows in tree order (flattenTree).
+     */
+    rowDepth?: (row: T, index: number) => number;
+    /**
+     * A parent row's group: how many rows sit under it and whether they
+     * show. Its first cell gains a count button after the content
+     * (aria-expanded). A click on it calls `onGroupToggle`, never
+     * `onRowClick`, so a row's details and its group are separate. Return
+     * nothing, or a count of 0, for a row without a group.
+     */
+    rowGroup?: (row: T, index: number) => { count: number; open: boolean; noun?: string; label?: string } | null | undefined;
+    /** Shows or hides a row's group. The host owns which groups are open. */
+    onGroupToggle?: (row: T, index: number) => void;
     /** The `<tr>`'s id, the target of a deep link (`#<id>`): the page reads the link and opens the row. */
     rowId?: (row: T, index: number) => string | undefined;
     /** Extra classes per row, e.g. to dim an already-chosen row. */
@@ -336,6 +360,9 @@ export function TerminalTable<T>({
     rowActions,
     renderDetails,
     expandedKeys,
+    rowDepth,
+    rowGroup,
+    onGroupToggle,
     rowId,
     rowLabel,
     className = '',
@@ -542,8 +569,41 @@ export function TerminalTable<T>({
     // The studio look's boxes; undefined for the terminal look, so its DOM
     // is unchanged (no style attribute at all).
     const s = studioLook ? studioStyles(tight) : null;
-    const rowIdOf = (row: T, i: number): string | undefined => rowId?.(row, i) || (focusable ? `${idBase}row-${i}` : undefined);
+    // A tree's rows need ids too: a parent's count button names its rows (aria-controls).
+    const tree = rowDepth !== undefined || rowGroup !== undefined;
+    const rowIdOf = (row: T, i: number): string | undefined => rowId?.(row, i) || (focusable || tree ? `${idBase}row-${i}` : undefined);
+    const depthAt = (i: number) => Math.max(0, Math.floor(rowDepth?.(rows[i], i) ?? 0));
+    // childIds: the ids of the rows directly under row i, while its group shows.
+    const childIds = (i: number): string | undefined => {
+        const d = depthAt(i);
+        const ids: string[] = [];
+        for (let j = i + 1; j < rows.length && depthAt(j) > d; j++) if (depthAt(j) === d + 1) ids.push(rowIdOf(rows[j], j) as string);
+        return ids.length ? ids.join(' ') : undefined;
+    };
     const colSpan = columns.length + (hasSelection ? 1 : 0) + (rowActions ? 1 : 0);
+
+    // firstCell is the first column's content: with `renderDetails`, the
+    // disclosure chevron before it.
+    const firstCell = (rendered: ReactNode, c: TerminalTableColumn<T>, open: boolean, showDetails: boolean, detailsId: string, row: T, i: number, elide: boolean): ReactNode => {
+        if (!expandable) return rendered;
+        return (
+            <span className="tux-xcell" style={{ display: 'flex', alignItems: 'center', justifyContent: c.align === 'right' ? 'flex-end' : c.align === 'center' ? 'center' : 'flex-start', gap: 8, minWidth: 0 }}>
+                {/* A click on the button bubbles to the row, which calls onRowClick once. */}
+                <button
+                    type="button"
+                    disabled={!onRowClick}
+                    aria-expanded={open}
+                    aria-controls={showDetails ? detailsId : undefined}
+                    aria-label={labelOf(row, i)}
+                    className={s ? 'tux-focus' : 'focus:outline-none focus-visible:ring-1 focus-visible:ring-midnight-accent/50'}
+                    style={{ display: 'inline-flex', flex: 'none', alignItems: 'center', padding: 2, margin: -2, border: 0, background: 'transparent', color: 'inherit', font: 'inherit', cursor: onRowClick ? 'pointer' : 'default' }}
+                >
+                    <Chevron open={open} />
+                </button>
+                <span style={elide ? { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } : undefined}>{rendered}</span>
+            </span>
+        );
+    };
 
     const table = (
         <table className={s ? (stack ? 'tux-stack' : undefined) : 'w-full font-mono text-xs'} style={s?.table}>
@@ -629,6 +689,9 @@ export function TerminalTable<T>({
                     const showDetails = open && shows(details);
                     const detailsId = `${idBase}details-${i}`;
                     const last = i === rows.length - 1;
+                    const depth = Math.max(0, Math.floor(rowDepth?.(row, i) ?? 0));
+                    const group = rowGroup?.(row, i);
+                    const hasGroup = !!group && group.count > 0;
                     // Open, the row and its details read as one block: one step down from the table.
                     const openBlock = open && !s ? theme.bgSecondary : undefined;
 
@@ -643,6 +706,8 @@ export function TerminalTable<T>({
                             onClick={onRowClick ? () => onRowClick(row, i) : undefined}
                             aria-selected={hasSelection ? selected : undefined}
                             aria-current={s && isActive ? 'true' : undefined}
+                            data-depth={depth > 0 ? depth : undefined}
+                            aria-level={tree ? depth + 1 : undefined}
                             className={s
                                 ? cx('tux-row', onRowClick && 'tux-row-click', rowClassName && rowClassName(row, i))
                                 : cx(
@@ -654,7 +719,9 @@ export function TerminalTable<T>({
                                     !selected && openBlock,
                                     rowClassName && rowClassName(row, i),
                                 )}
-                            style={s ? studioRow({ last: last && !showDetails, selected, active: isActive, focused: isFocused, open: showDetails }) : undefined}
+                            style={s
+                                ? { ...studioRow({ last: last && !showDetails, selected, active: isActive, focused: isFocused, open: showDetails }), ...(depth > 0 ? { '--tux-depth': depth } as React.CSSProperties : null) }
+                                : undefined}
                         >
                             {hasSelection && (
                                 <td className={s ? undefined : cellPad} style={s?.td} onClick={(e) => e.stopPropagation()} title={disabledReason}>
@@ -686,23 +753,24 @@ export function TerminalTable<T>({
                                             )}
                                         style={s ? studioCell(s, c, elide) : undefined}
                                     >
-                                        {expandable && ci === 0 ? (
-                                            <span className="tux-xcell" style={{ display: 'flex', alignItems: 'center', justifyContent: c.align === 'right' ? 'flex-end' : c.align === 'center' ? 'center' : 'flex-start', gap: 8, minWidth: 0 }}>
-                                                {/* A click on the button bubbles to the row, which calls onRowClick once. */}
-                                                <button
-                                                    type="button"
-                                                    disabled={!onRowClick}
-                                                    aria-expanded={open}
-                                                    aria-controls={showDetails ? detailsId : undefined}
-                                                    aria-label={labelOf(row, i)}
-                                                    className={s ? 'tux-focus' : 'focus:outline-none focus-visible:ring-1 focus-visible:ring-midnight-accent/50'}
-                                                    style={{ display: 'inline-flex', flex: 'none', alignItems: 'center', padding: 2, margin: -2, border: 0, background: 'transparent', color: 'inherit', font: 'inherit', cursor: onRowClick ? 'pointer' : 'default' }}
-                                                >
-                                                    <Chevron open={open} />
-                                                </button>
-                                                <span style={elide ? { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' } : undefined}>{rendered}</span>
+                                        {ci === 0 && (depth > 0 || hasGroup) ? (
+                                            <span className="tux-gcell" style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, paddingLeft: depth * 20 }}>
+                                                {depth > 0 ? <span aria-hidden="true" className="tux-gcell-rule" style={{ alignSelf: 'stretch', flex: 'none', width: 2, minHeight: '1.2em', background: studio.line }} /> : null}
+                                                <span style={{ display: 'flex', alignItems: 'center', minWidth: 0, flex: '0 1 auto' }}>
+                                                    {firstCell(rendered, c, open, showDetails, detailsId, row, i, elide)}
+                                                </span>
+                                                {hasGroup ? (
+                                                    <GroupToggle
+                                                        count={group!.count}
+                                                        open={group!.open}
+                                                        noun={group!.noun}
+                                                        ariaLabel={group!.label}
+                                                        controls={group!.open ? childIds(i) : undefined}
+                                                        onToggle={() => onGroupToggle?.(row, i)}
+                                                    />
+                                                ) : null}
                                             </span>
-                                        ) : rendered}
+                                        ) : ci === 0 ? firstCell(rendered, c, open, showDetails, detailsId, row, i, elide) : rendered}
                                     </td>
                                 );
                             })}
@@ -753,9 +821,22 @@ export function TerminalTable<T>({
     // consumer for a feature they don't use.
     if (s) {
         const frame: React.CSSProperties = framed ? s.frame : { display: 'flex', flexDirection: 'column', minHeight: 0 };
+        // Stacked (a phone), the header row is hidden: a sortable table shows a
+        // SortControl above the rows instead (CSS shows it only while stacked).
+        const sortable = columns.filter((c) => c.sortable);
+        const stackSort = stack && onSortChange && sortable.length > 0 ? (
+            <div className="tux-stack-sort" style={{ flex: 'none', padding: tight ? '8px 12px' : '10px 16px', borderBottom: `1px solid ${studio.line}`, background: studio.card }}>
+                <SortControl
+                    options={sortable.map((c) => ({ key: c.key, label: c.label ?? c.key }))}
+                    value={sort ?? { key: sortable[0].key, direction: 'asc' }}
+                    onChange={onSortChange}
+                />
+            </div>
+        ) : null;
         return (
             <div className={cx('tux-table-box', className)} style={frame}>
                 <ShellStyles />
+                {stackSort}
                 <div {...scrollProps} className={focusable ? 'tux-focus' : undefined} style={{ ...scrollProps.style, minHeight: 0, flex: '1 1 auto', overflow: 'auto' }}>
                     {body}
                 </div>
