@@ -344,6 +344,7 @@ and the shell components' props are summarised in the
 | `StatTile` | One number on a dashboard, with unit, change and note. |
 | `ActionCard` | A card that is one button: a choice, or something to open. |
 | `ListRow` / `ListRows` | One item in a list of things to open / the stacked list. |
+| `ListGroup` | A `ListRow` with the items that belong to it listed under it, behind a count button. `groupTree` / `flattenTree` build the tree from parent keys. |
 | `EmptyState` | What would be here, and the one action. |
 | `Window` / `WindowManager` (+ `useWindowManager`) | Floating, movable, resizable, minimisable tool windows over the content. |
 | `clampRect`, `fitRect`, `openingRect`, `resizeRect`, `placeMenu` | Geometry helpers behind windows and menus. |

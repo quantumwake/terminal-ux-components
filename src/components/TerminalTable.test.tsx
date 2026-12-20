@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { TerminalTable, TerminalTableColumn } from './TerminalTable';
 
@@ -869,5 +869,131 @@ describe('TerminalTable — rows that open in place', () => {
         expect(container.querySelectorAll('.tux-chevron')).toHaveLength(0);
         expect(container.querySelectorAll('tbody tr')).toHaveLength(3);
         expect(container.querySelector('td')!.innerHTML).toBe('1');
+    });
+});
+
+describe('TerminalTable: a tree (rowDepth, rowGroup, onGroupToggle)', () => {
+    interface Seat { u: string; sponsor?: string }
+    const seatCols: TerminalTableColumn<Seat>[] = [{ key: 'u', label: 'Username' }, { key: 'sponsor', label: 'Sponsor', render: (s) => s.sponsor || '—' }];
+    const seats: Seat[] = [{ u: 'alice' }, { u: 'bot1', sponsor: 'alice' }, { u: 'bob' }];
+
+    function Tree({ onRowClick = vi.fn(), look = 'studio' as const }: { onRowClick?: (s: Seat) => void; look?: 'studio' | 'terminal' }) {
+        const [open, setOpen] = useState<Set<string>>(new Set());
+        const [details, setDetails] = useState<Set<string>>(new Set());
+        const shown = seats.filter((s) => !s.sponsor || open.has(s.sponsor));
+        return (
+            <TerminalTable
+                look={look}
+                columns={seatCols}
+                rows={shown}
+                rowKey={(s) => s.u}
+                rowDepth={(s) => (s.sponsor ? 1 : 0)}
+                rowGroup={(s) => (s.u === 'alice' ? { count: 1, open: open.has('alice'), noun: 'sponsored', label: '1 seat sponsored by alice' } : null)}
+                onGroupToggle={(s) => setOpen((o) => { const n = new Set(o); if (n.has(s.u)) n.delete(s.u); else n.add(s.u); return n; })}
+                onRowClick={(s) => { onRowClick(s); setDetails((d) => { const n = new Set(d); if (n.has(s.u)) n.delete(s.u); else n.add(s.u); return n; }); }}
+                expandedKeys={details}
+                renderDetails={(s) => <p>details of {s.u}</p>}
+            />
+        );
+    }
+
+    it('puts a count button in a parent row; it shows the group and never opens the details', () => {
+        const onRowClick = vi.fn();
+        render(<Tree onRowClick={onRowClick} />);
+        expect(screen.queryByText('bot1')).toBeNull();
+        const toggle = screen.getByRole('button', { name: '1 seat sponsored by alice' });
+        expect(toggle).toHaveTextContent('1 sponsored');
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+        fireEvent.click(toggle);
+        expect(onRowClick).not.toHaveBeenCalled();
+        expect(screen.queryByText('details of alice')).toBeNull();
+        expect(screen.getByText('bot1')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: '1 seat sponsored by alice' })).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('indents a child row and marks its depth; a top-level row has no mark', () => {
+        render(<Tree />);
+        fireEvent.click(screen.getByRole('button', { name: '1 seat sponsored by alice' }));
+        const child = screen.getByText('bot1').closest('tr')!;
+        expect(child).toHaveAttribute('data-depth', '1');
+        expect(child.style.getPropertyValue('--tux-depth')).toBe('1');
+        expect((child.querySelector('.tux-gcell') as HTMLElement).style.paddingLeft).toBe('20px');
+        expect(screen.getByText('bob').closest('tr')).not.toHaveAttribute('data-depth');
+        expect(screen.getByText('bob').closest('td')!.querySelector('.tux-gcell')).toBeNull();
+    });
+
+    it('keeps the details chevron in a grouped row, and a row click still opens the details', () => {
+        render(<Tree />);
+        fireEvent.click(screen.getByRole('button', { name: 'alice' }));
+        expect(screen.getByText('details of alice')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'alice' })).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByRole('button', { name: '1 seat sponsored by alice' })).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('marks each row with aria-level, and the open count button names the rows under it', () => {
+        render(<Tree />);
+        expect(screen.getByText('alice').closest('tr')).toHaveAttribute('aria-level', '1');
+        const toggle = screen.getByRole('button', { name: '1 seat sponsored by alice' });
+        expect(toggle).not.toHaveAttribute('aria-controls');
+        fireEvent.click(toggle);
+        const child = screen.getByText('bot1').closest('tr')!;
+        expect(child).toHaveAttribute('aria-level', '2');
+        expect(screen.getByRole('button', { name: '1 seat sponsored by alice' }).getAttribute('aria-controls')).toBe(child.id);
+    });
+
+    it('draws the tree in the terminal look too', () => {
+        render(<Tree look="terminal" />);
+        fireEvent.click(screen.getByRole('button', { name: '1 seat sponsored by alice' }));
+        expect(screen.getByText('bot1').closest('tr')).toHaveAttribute('data-depth', '1');
+    });
+
+    it('shows no button for a count of 0', () => {
+        render(<TerminalTable columns={seatCols} rows={seats} rowKey={(s) => s.u} rowGroup={() => ({ count: 0, open: true })} />);
+        expect(screen.queryByRole('button')).toBeNull();
+    });
+});
+
+describe('TerminalTable: a sort control for the stacked table (a phone)', () => {
+    interface R { id: string; name: string; size: number }
+    const cols: TerminalTableColumn<R>[] = [{ key: 'name', label: 'Name', sortable: true }, { key: 'size', label: 'Size', sortable: true }, { key: 'id', label: 'ID' }];
+    const data: R[] = [{ id: '1', name: 'b', size: 2 }, { id: '2', name: 'a', size: 1 }];
+
+    it('renders a select of the sortable columns and a direction button; both call onSortChange', () => {
+        const onSortChange = vi.fn();
+        const { container } = render(<TerminalTable look="studio" columns={cols} rows={data} rowKey={(r) => r.id} sort={{ key: 'name', direction: 'asc' }} onSortChange={onSortChange} />);
+        const bar = container.querySelector('.tux-stack-sort') as HTMLElement;
+        expect(bar).not.toBeNull();
+        const select = bar.querySelector('select') as HTMLSelectElement;
+        expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Sort by name', 'Sort by size']);
+        fireEvent.change(select, { target: { value: 'size' } });
+        expect(onSortChange).toHaveBeenLastCalledWith({ key: 'size', direction: 'asc' });
+        // the bar is display:none until the table is narrow, so query inside it
+        fireEvent.click(within(bar).getByText('Ascending'));
+        expect(onSortChange).toHaveBeenLastCalledWith({ key: 'name', direction: 'desc' });
+    });
+
+    it('is absent without onSortChange, without a sortable column, in the terminal look, and with stack off', () => {
+        const none = (el: React.ReactElement) => { const { container, unmount } = render(el); const found = container.querySelector('.tux-stack-sort'); unmount(); return found; };
+        expect(none(<TerminalTable look="studio" columns={cols} rows={data} />)).toBeNull();
+        expect(none(<TerminalTable look="studio" columns={[{ key: 'id' }]} rows={data} onSortChange={() => {}} />)).toBeNull();
+        expect(none(<TerminalTable columns={cols} rows={data} onSortChange={() => {}} />)).toBeNull();
+        expect(none(<TerminalTable look="studio" stack={false} columns={cols} rows={data} onSortChange={() => {}} />)).toBeNull();
+    });
+});
+
+describe('TerminalTable: aria-controls below the first level', () => {
+    interface N { k: string; d: number }
+    const rows: N[] = [{ k: 'a', d: 0 }, { k: 'b', d: 1 }, { k: 'c', d: 2 }, { k: 'd', d: 2 }, { k: 'e', d: 1 }, { k: 'f', d: 0 }];
+    it('a nested open group names only the rows directly under it', () => {
+        render(
+            <TerminalTable look="studio" columns={[{ key: 'k', label: 'K' }]} rows={rows} rowKey={(r) => r.k}
+                rowDepth={(r) => r.d}
+                rowGroup={(r) => (r.k === 'a' ? { count: 2, open: true, label: 'a group' } : r.k === 'b' ? { count: 2, open: true, label: 'b group' } : null)} />,
+        );
+        const id = (k: string) => screen.getByText(k).closest('tr')!.id;
+        expect(screen.getByRole('button', { name: 'a group' }).getAttribute('aria-controls')).toBe(`${id('b')} ${id('e')}`);
+        expect(screen.getByRole('button', { name: 'b group' }).getAttribute('aria-controls')).toBe(`${id('c')} ${id('d')}`);
+        expect(screen.getByText('c').closest('tr')).toHaveAttribute('aria-level', '3');
     });
 });

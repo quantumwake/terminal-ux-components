@@ -477,8 +477,45 @@ phone when it is that narrow.
 | `ThemeProvider` | existing `theme`, plus `choice` (true or `{ themes, themeId, defaultThemeId, onChange, storageKey, allowSystem, target }`) and `themeStyles` |
 | `PageHeader` | `title`, `description`, `eyebrow`, `actions`, `level` (1), `padding` ('20px 24px 8px'). Actions drop under the text below 560px of its own width |
 | `ListRow` | `leading`, `title`, `titleMono`, `subtitle`, `meta`, `trailing` (controls, outside the row's button), `onClick` (the body becomes one button), `active` (aria-current, `selected` + accent bar), `disabled`, `tone` ('card'\|'panel'), `dense`, `ariaLabel`, `tooltip`, `id` (the row element's id, for a deep link), `expanded` (makes the row a disclosure; see below), `details` (what an open row shows under it). `ListRows`: `gap` (8), `padding`, `label` (makes it a list) |
+| `SortControl` | `options` ({ key, label }[]), `value` ({ key, direction }), `onChange`, `label` (the select's accessible name, "Sort by"), `className` |
+| `ListGroup` | `row` (ListRow props), `count`, `open`, `onToggle`, `noun` (the word after the count), `toggleLabel` (the count button's accessible name), `label` (the group list's accessible name), `gap` (8), `children` (the group's rows). `GroupToggle`: `count`, `open`, `onToggle`, `noun`, `ariaLabel`, `controls` |
 | `EmptyState` | `title`, `description`, `icon`, `action`, `plain` (no outline), `padding` |
 | `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look. `renderDetails` and `expandedKeys` make rows open in place (see below); `rowId` names each `<tr>` for a deep link |
+
+Changes in 0.22.0: a list shows items under the item they belong to (a
+person and the agent seats it sponsors).
+
+- New `groupTree(items, { key, parent, compare })` builds the tree. An
+  item whose parent is not in the list (a filter hid it) is a top-level
+  item, never dropped. A cycle is broken at its first item in input
+  order. Each level is sorted with `compare`, stable. `flattenTree(roots,
+  isOpen)` gives the rows to show, with `depth`, `count` and `open`.
+  `groupKeys(roots)` lists the items that have children (the groups);
+  `ancestorKeys(items, { key, parent }, key)` lists the keys above an item,
+  nearest first (the groups to open for a link). None of them recurses, so a
+  chain of any length is safe.
+- New `ListGroup`: a `ListRow` with a count button ("3 sponsored") at its
+  right end. The button shows or hides the group (aria-expanded, and
+  aria-controls while it shows). A click on the row body still does what
+  the row does (its details), so the two never share a click. The group
+  sits under the row, indented, on a `line` rule; its rows are a
+  `ListRows` with their own accessible name. A count of 0 shows no button.
+- `TerminalTable` takes `rowDepth`, `rowGroup` and `onGroupToggle`. The
+  host passes the rows in tree order (`flattenTree`). A child row's first
+  cell is indented 20px per level, on a `line` rule; stacked (a phone),
+  the whole row is indented 16px per level, with the rule at its left. A
+  parent row's first cell gains the same count button, after the
+  content; a click on it calls `onGroupToggle`, never `onRowClick`.
+  Each row carries `aria-level` (depth + 1); an open count button names
+  the rows directly under it (`aria-controls`).
+  Keys, selection, paging and the keyboard see one flat list. Without
+  these props the table is unchanged.
+- New `SortControl`: a sort for a list without column headers, a select
+  ("Sort by name") and a direction button ("Ascending" / "Descending"). A
+  new key starts ascending. A sortable studio `TerminalTable` (sortable
+  columns and `onSortChange`, `stack` on) shows one above its rows while
+  it is stacked (below 600px of its own width), where the header row is
+  hidden. So a phone can sort every sortable table. Wide, it is not shown.
 
 Changes to existing components (0.21.0): a list row opens in place.
 

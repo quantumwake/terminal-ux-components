@@ -24,7 +24,9 @@ export const SHELL_CSS = `
 .tux-action-card:hover:not(:disabled) .tux-action-arrow{transform:translateX(3px)}
 @media (prefers-reduced-motion:reduce){.tux-action-arrow{transition:none}}
 .tux-table-box{container-type:inline-size;container-name:tuxtable}
+.tux-stack-sort{display:none}
 @container tuxtable (max-width:600px){
+.tux-stack-sort{display:block}
 .tux-stack thead{display:none}
 .tux-stack,.tux-stack tbody,.tux-stack tr,.tux-stack td{display:block;width:auto!important}
 .tux-stack tr{padding:12px 14px}
@@ -37,7 +39,11 @@ export const SHELL_CSS = `
 .tux-stack tr.tux-xdetails td{padding:0!important}
 .tux-stack .tux-xwrap{width:auto!important;position:static!important}
 .tux-stack td > .tux-xcell{justify-content:flex-start!important}
+.tux-stack tr[data-depth]{padding-left:calc(14px + var(--tux-depth,0) * 16px);background-image:linear-gradient(var(--studio-line,#3a342e),var(--studio-line,#3a342e))!important;background-size:2px calc(100% - 24px)!important;background-repeat:no-repeat!important;background-position:calc(var(--tux-depth,0) * 16px) 12px!important}
+.tux-stack .tux-gcell{padding-left:0!important}
+.tux-stack .tux-gcell-rule{display:none}
 }
+@media (max-width:640px){.tux-group-noun{display:none}}
 .tux-row-click{cursor:pointer}
 .tux-row-click:hover{background:var(--studio-row-selected,#221d19)}
 .tux-list-row{transition:background-color .12s ease-out,box-shadow .12s ease-out}
