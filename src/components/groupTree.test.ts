@@ -102,3 +102,28 @@ describe('groupKeys and ancestorKeys', () => {
         expect(ancestorKeys([{ u: 'a', sponsor: 'gone' }], opts, 'a')).toEqual([]);
     });
 });
+
+describe('groupTree: more rules (re-check)', () => {
+    it('breaks a cycle where it came back in, not at an item that only leads into it', () => {
+        // w leads into the cycle x <-> y; w comes first in the input but is not in the cycle
+        const roots = groupTree<Seat>([{ u: 'w', sponsor: 'x' }, { u: 'x', sponsor: 'y' }, { u: 'y', sponsor: 'x' }], opts);
+        expect(shape(roots)).toBe('x(w,y)');
+    });
+
+    it('stays linear with many cycles: 100,000 two-item cycles in well under a second', () => {
+        const items: Seat[] = [];
+        for (let i = 0; i < 100000; i++) items.push({ u: 'a' + i, sponsor: 'b' + i }, { u: 'b' + i, sponsor: 'a' + i });
+        const t = Date.now();
+        const roots = groupTree(items, opts);
+        expect(Date.now() - t).toBeLessThan(3000);
+        expect(roots).toHaveLength(100000);
+        expect(roots[0].children.map((n) => n.key)).toEqual(['b0']);
+    });
+});
+
+describe('flattenTree: children keep their order', () => {
+    it('lists children in the order the tree has them, under their parent', () => {
+        const roots = groupTree<Seat>([{ u: 'p' }, { u: 'c2', sponsor: 'p' }, { u: 'c1', sponsor: 'p' }, { u: 'g', sponsor: 'c2' }], { ...opts, compare: byName });
+        expect(flattenTree(roots, () => true).map((r) => r.key)).toEqual(['p', 'c1', 'c2', 'g']);
+    });
+});

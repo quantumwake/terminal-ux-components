@@ -981,3 +981,19 @@ describe('TerminalTable: a sort control for the stacked table (a phone)', () => 
         expect(none(<TerminalTable look="studio" stack={false} columns={cols} rows={data} onSortChange={() => {}} />)).toBeNull();
     });
 });
+
+describe('TerminalTable: aria-controls below the first level', () => {
+    interface N { k: string; d: number }
+    const rows: N[] = [{ k: 'a', d: 0 }, { k: 'b', d: 1 }, { k: 'c', d: 2 }, { k: 'd', d: 2 }, { k: 'e', d: 1 }, { k: 'f', d: 0 }];
+    it('a nested open group names only the rows directly under it', () => {
+        render(
+            <TerminalTable look="studio" columns={[{ key: 'k', label: 'K' }]} rows={rows} rowKey={(r) => r.k}
+                rowDepth={(r) => r.d}
+                rowGroup={(r) => (r.k === 'a' ? { count: 2, open: true, label: 'a group' } : r.k === 'b' ? { count: 2, open: true, label: 'b group' } : null)} />,
+        );
+        const id = (k: string) => screen.getByText(k).closest('tr')!.id;
+        expect(screen.getByRole('button', { name: 'a group' }).getAttribute('aria-controls')).toBe(`${id('b')} ${id('e')}`);
+        expect(screen.getByRole('button', { name: 'b group' }).getAttribute('aria-controls')).toBe(`${id('c')} ${id('d')}`);
+        expect(screen.getByText('c').closest('tr')).toHaveAttribute('aria-level', '3');
+    });
+});

@@ -53,21 +53,27 @@ export function groupTree<T>(items: readonly T[], { key, parent, compare }: Grou
     // A node is reachable when its parent chain ends at a top-level node.
     // Walk each chain once; a chain that comes back to itself is a cycle,
     // broken at the first of its nodes in input order.
+    // Each node is walked once: the work is linear, also with many cycles.
+    const place = new Map<TreeNode<T>, number>(nodes.map((n, i) => [n, i]));
     const state = new Map<TreeNode<T>, 'walking' | 'done'>();
     for (const start of nodes) {
         const chain: TreeNode<T>[] = [];
+        const at0 = new Map<TreeNode<T>, number>();
         let at: TreeNode<T> | undefined = start;
         while (at && !state.has(at)) {
             state.set(at, 'walking');
+            at0.set(at, chain.length);
             chain.push(at);
             at = parentOf.get(at);
         }
         if (at && state.get(at) === 'walking') {
-            const cycle = chain.slice(chain.indexOf(at));
-            const first = nodes.find((n) => cycle.includes(n));
-            if (first) parentOf.delete(first);
+            // The cycle is the end of the chain from where it came back in;
+            // the nodes before that only lead into it.
+            let first = at;
+            for (let i = at0.get(at)!; i < chain.length; i++) if (place.get(chain[i])! < place.get(first)!) first = chain[i];
+            parentOf.delete(first);
         }
-        chain.forEach((n) => state.set(n, 'done'));
+        for (const n of chain) state.set(n, 'done');
     }
 
     const roots: TreeNode<T>[] = [];
