@@ -37,6 +37,9 @@ export const SHELL_CSS = `
 .tux-stack tr.tux-xdetails td{padding:0!important}
 .tux-stack .tux-xwrap{width:auto!important;position:static!important}
 .tux-stack td > .tux-xcell{justify-content:flex-start!important}
+.tux-stack tr[data-depth]{padding-left:calc(14px + var(--tux-depth,0) * 16px);background-image:linear-gradient(var(--studio-line,#3a342e),var(--studio-line,#3a342e))!important;background-size:2px calc(100% - 24px)!important;background-repeat:no-repeat!important;background-position:calc(var(--tux-depth,0) * 16px) 12px!important}
+.tux-stack .tux-gcell{padding-left:0!important}
+.tux-stack .tux-gcell-rule{display:none}
 }
 .tux-row-click{cursor:pointer}
 .tux-row-click:hover{background:var(--studio-row-selected,#221d19)}

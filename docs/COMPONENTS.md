@@ -106,6 +106,13 @@ terminal look and `false` for the studio look.
   panel.
 - `stickyHeader` and `maxHeight` (scrolls inside the component, never the
   page).
+- A tree: `rowDepth(row, index)` indents a child row (0 or nothing for a
+  top-level row); `rowGroup(row, index)` returns `{ count, open, noun?,
+  label? }` and puts a count button in the parent row's first cell;
+  `onGroupToggle(row, index)` shows or hides the group. Pass the rows in
+  tree order: `flattenTree(groupTree(items, { key, parent, compare }),
+  isOpen)`. The count button never calls `onRowClick`, so a row's details
+  and its group are separate.
 
 ## `TerminalTransferList`
 

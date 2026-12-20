@@ -1,0 +1,113 @@
+// groupTree.ts builds a list's tree from parent keys, for a list that shows
+// items under the item they belong to: an agent seat under the person that
+// sponsors it, a task under its parent. ListGroup (cards) and TerminalTable
+// (`rowDepth`, `rowGroup`) draw the result.
+//
+// The rules:
+//   - An item whose parent is in the list sits under that parent.
+//   - An item whose parent is not in the list (a filter hid it, or it is
+//     not loaded) is a top-level item. Nothing is dropped.
+//   - A cycle (a under b, b under a) is broken at the first item of the
+//     cycle in input order, which becomes a top-level item.
+//   - Each level is sorted with `compare`. The sort is stable: equal items
+//     keep their input order, so a list does not move between renders.
+//
+// flattenTree turns the tree into the rows to show: a row's children follow
+// it only while its group is open.
+
+export interface TreeNode<T> {
+    item: T;
+    key: string;
+    /** 0 for a top-level item, 1 for its children, and so on. */
+    depth: number;
+    children: TreeNode<T>[];
+}
+
+export interface GroupTreeOptions<T> {
+    /** The item's own key. Keys must be unique; a repeated key is a top-level item. */
+    key: (item: T) => string;
+    /** The parent's key, or empty for a top-level item. */
+    parent: (item: T) => string | null | undefined;
+    /** The order inside each level. Without it, input order. */
+    compare?: (a: T, b: T) => number;
+}
+
+export function groupTree<T>(items: readonly T[], { key, parent, compare }: GroupTreeOptions<T>): TreeNode<T>[] {
+    const nodes = items.map((item) => ({ item, key: String(key(item)), depth: 0, children: [] as TreeNode<T>[] }));
+    const byKey = new Map<string, TreeNode<T>>();
+    const repeated = new Set<TreeNode<T>>();
+    for (const node of nodes) {
+        if (byKey.has(node.key)) repeated.add(node);
+        else byKey.set(node.key, node);
+    }
+
+    const parentOf = new Map<TreeNode<T>, TreeNode<T>>();
+    for (const node of nodes) {
+        if (repeated.has(node)) continue;
+        const p = parent(node.item);
+        const up = p ? byKey.get(String(p)) : undefined;
+        if (!up || up === node) continue;
+        parentOf.set(node, up);
+    }
+
+    // A node is reachable when its parent chain ends at a top-level node.
+    // Walk each chain once; a chain that comes back to itself is a cycle,
+    // broken at the first of its nodes in input order.
+    const state = new Map<TreeNode<T>, 'walking' | 'done'>();
+    for (const start of nodes) {
+        const chain: TreeNode<T>[] = [];
+        let at: TreeNode<T> | undefined = start;
+        while (at && !state.has(at)) {
+            state.set(at, 'walking');
+            chain.push(at);
+            at = parentOf.get(at);
+        }
+        if (at && state.get(at) === 'walking') {
+            const cycle = chain.slice(chain.indexOf(at));
+            const first = nodes.find((n) => cycle.includes(n));
+            if (first) parentOf.delete(first);
+        }
+        chain.forEach((n) => state.set(n, 'done'));
+    }
+
+    const roots: TreeNode<T>[] = [];
+    for (const node of nodes) {
+        const up = parentOf.get(node);
+        if (up) up.children.push(node);
+        else roots.push(node);
+    }
+
+    const order = (list: TreeNode<T>[], depth: number) => {
+        if (compare) list.sort((a, b) => compare(a.item, b.item));
+        for (const node of list) {
+            node.depth = depth;
+            order(node.children, depth + 1);
+        }
+    };
+    order(roots, 0);
+    return roots;
+}
+
+export interface FlatRow<T> {
+    item: T;
+    key: string;
+    depth: number;
+    /** How many items sit directly under this one. */
+    count: number;
+    /** Its group shows: `isOpen(key)` and it has children. */
+    open: boolean;
+}
+
+/** The rows to show, in order: a row's children follow it only while its group is open. */
+export function flattenTree<T>(roots: readonly TreeNode<T>[], isOpen: (key: string) => boolean): FlatRow<T>[] {
+    const out: FlatRow<T>[] = [];
+    const walk = (list: readonly TreeNode<T>[]) => {
+        for (const node of list) {
+            const open = node.children.length > 0 && isOpen(node.key);
+            out.push({ item: node.item, key: node.key, depth: node.depth, count: node.children.length, open });
+            if (open) walk(node.children);
+        }
+    };
+    walk(roots);
+    return out;
+}

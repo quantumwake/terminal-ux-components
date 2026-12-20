@@ -871,3 +871,74 @@ describe('TerminalTable — rows that open in place', () => {
         expect(container.querySelector('td')!.innerHTML).toBe('1');
     });
 });
+
+describe('TerminalTable: a tree (rowDepth, rowGroup, onGroupToggle)', () => {
+    interface Seat { u: string; sponsor?: string }
+    const seatCols: TerminalTableColumn<Seat>[] = [{ key: 'u', label: 'Username' }, { key: 'sponsor', label: 'Sponsor', render: (s) => s.sponsor || '—' }];
+    const seats: Seat[] = [{ u: 'alice' }, { u: 'bot1', sponsor: 'alice' }, { u: 'bob' }];
+
+    function Tree({ onRowClick = vi.fn(), look = 'studio' as const }: { onRowClick?: (s: Seat) => void; look?: 'studio' | 'terminal' }) {
+        const [open, setOpen] = useState<Set<string>>(new Set());
+        const [details, setDetails] = useState<Set<string>>(new Set());
+        const shown = seats.filter((s) => !s.sponsor || open.has(s.sponsor));
+        return (
+            <TerminalTable
+                look={look}
+                columns={seatCols}
+                rows={shown}
+                rowKey={(s) => s.u}
+                rowDepth={(s) => (s.sponsor ? 1 : 0)}
+                rowGroup={(s) => (s.u === 'alice' ? { count: 1, open: open.has('alice'), noun: 'sponsored', label: '1 seat sponsored by alice' } : null)}
+                onGroupToggle={(s) => setOpen((o) => { const n = new Set(o); if (n.has(s.u)) n.delete(s.u); else n.add(s.u); return n; })}
+                onRowClick={(s) => { onRowClick(s); setDetails((d) => { const n = new Set(d); if (n.has(s.u)) n.delete(s.u); else n.add(s.u); return n; }); }}
+                expandedKeys={details}
+                renderDetails={(s) => <p>details of {s.u}</p>}
+            />
+        );
+    }
+
+    it('puts a count button in a parent row; it shows the group and never opens the details', () => {
+        const onRowClick = vi.fn();
+        render(<Tree onRowClick={onRowClick} />);
+        expect(screen.queryByText('bot1')).toBeNull();
+        const toggle = screen.getByRole('button', { name: '1 seat sponsored by alice' });
+        expect(toggle).toHaveTextContent('1 sponsored');
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+        fireEvent.click(toggle);
+        expect(onRowClick).not.toHaveBeenCalled();
+        expect(screen.queryByText('details of alice')).toBeNull();
+        expect(screen.getByText('bot1')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: '1 seat sponsored by alice' })).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('indents a child row and marks its depth; a top-level row has no mark', () => {
+        render(<Tree />);
+        fireEvent.click(screen.getByRole('button', { name: '1 seat sponsored by alice' }));
+        const child = screen.getByText('bot1').closest('tr')!;
+        expect(child).toHaveAttribute('data-depth', '1');
+        expect(child.style.getPropertyValue('--tux-depth')).toBe('1');
+        expect((child.querySelector('.tux-gcell') as HTMLElement).style.paddingLeft).toBe('20px');
+        expect(screen.getByText('bob').closest('tr')).not.toHaveAttribute('data-depth');
+        expect(screen.getByText('bob').closest('td')!.querySelector('.tux-gcell')).toBeNull();
+    });
+
+    it('keeps the details chevron in a grouped row, and a row click still opens the details', () => {
+        render(<Tree />);
+        fireEvent.click(screen.getByRole('button', { name: 'alice' }));
+        expect(screen.getByText('details of alice')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'alice' })).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getByRole('button', { name: '1 seat sponsored by alice' })).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('draws the tree in the terminal look too', () => {
+        render(<Tree look="terminal" />);
+        fireEvent.click(screen.getByRole('button', { name: '1 seat sponsored by alice' }));
+        expect(screen.getByText('bot1').closest('tr')).toHaveAttribute('data-depth', '1');
+    });
+
+    it('shows no button for a count of 0', () => {
+        render(<TerminalTable columns={seatCols} rows={seats} rowKey={(s) => s.u} rowGroup={() => ({ count: 0, open: true })} />);
+        expect(screen.queryByRole('button')).toBeNull();
+    });
+});
