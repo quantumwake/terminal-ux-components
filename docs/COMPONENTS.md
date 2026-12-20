@@ -113,6 +113,9 @@ terminal look and `false` for the studio look.
   tree order: `flattenTree(groupTree(items, { key, parent, compare }),
   isOpen)`. The count button never calls `onRowClick`, so a row's details
   and its group are separate.
+- Stacked (`look="studio"`, `stack`, below 600px), the header row is
+  hidden, so a table with sortable columns and `onSortChange` shows a
+  `SortControl` (a select and a direction button) above its rows.
 
 ## `TerminalTransferList`
 

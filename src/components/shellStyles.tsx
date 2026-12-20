@@ -24,7 +24,9 @@ export const SHELL_CSS = `
 .tux-action-card:hover:not(:disabled) .tux-action-arrow{transform:translateX(3px)}
 @media (prefers-reduced-motion:reduce){.tux-action-arrow{transition:none}}
 .tux-table-box{container-type:inline-size;container-name:tuxtable}
+.tux-stack-sort{display:none}
 @container tuxtable (max-width:600px){
+.tux-stack-sort{display:block}
 .tux-stack thead{display:none}
 .tux-stack,.tux-stack tbody,.tux-stack tr,.tux-stack td{display:block;width:auto!important}
 .tux-stack tr{padding:12px 14px}

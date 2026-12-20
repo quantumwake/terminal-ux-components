@@ -38,6 +38,7 @@ import { studio, radius } from '../theme/studio';
 import { ShellStyles } from './shellStyles';
 import { Chevron } from './ListRow';
 import { GroupToggle } from './ListGroup';
+import { SortControl } from './SortControl';
 
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
@@ -808,9 +809,22 @@ export function TerminalTable<T>({
     // consumer for a feature they don't use.
     if (s) {
         const frame: React.CSSProperties = framed ? s.frame : { display: 'flex', flexDirection: 'column', minHeight: 0 };
+        // Stacked (a phone), the header row is hidden: a sortable table shows a
+        // SortControl above the rows instead (CSS shows it only while stacked).
+        const sortable = columns.filter((c) => c.sortable);
+        const stackSort = stack && onSortChange && sortable.length > 0 ? (
+            <div className="tux-stack-sort" style={{ flex: 'none', padding: tight ? '8px 12px' : '10px 16px', borderBottom: `1px solid ${studio.line}`, background: studio.card }}>
+                <SortControl
+                    options={sortable.map((c) => ({ key: c.key, label: c.label ?? c.key }))}
+                    value={sort ?? { key: sortable[0].key, direction: 'asc' }}
+                    onChange={onSortChange}
+                />
+            </div>
+        ) : null;
         return (
             <div className={cx('tux-table-box', className)} style={frame}>
                 <ShellStyles />
+                {stackSort}
                 <div {...scrollProps} className={focusable ? 'tux-focus' : undefined} style={{ ...scrollProps.style, minHeight: 0, flex: '1 1 auto', overflow: 'auto' }}>
                     {body}
                 </div>

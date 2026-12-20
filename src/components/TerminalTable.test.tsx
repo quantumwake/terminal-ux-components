@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { TerminalTable, TerminalTableColumn } from './TerminalTable';
 
@@ -940,5 +940,33 @@ describe('TerminalTable: a tree (rowDepth, rowGroup, onGroupToggle)', () => {
     it('shows no button for a count of 0', () => {
         render(<TerminalTable columns={seatCols} rows={seats} rowKey={(s) => s.u} rowGroup={() => ({ count: 0, open: true })} />);
         expect(screen.queryByRole('button')).toBeNull();
+    });
+});
+
+describe('TerminalTable: a sort control for the stacked table (a phone)', () => {
+    interface R { id: string; name: string; size: number }
+    const cols: TerminalTableColumn<R>[] = [{ key: 'name', label: 'Name', sortable: true }, { key: 'size', label: 'Size', sortable: true }, { key: 'id', label: 'ID' }];
+    const data: R[] = [{ id: '1', name: 'b', size: 2 }, { id: '2', name: 'a', size: 1 }];
+
+    it('renders a select of the sortable columns and a direction button; both call onSortChange', () => {
+        const onSortChange = vi.fn();
+        const { container } = render(<TerminalTable look="studio" columns={cols} rows={data} rowKey={(r) => r.id} sort={{ key: 'name', direction: 'asc' }} onSortChange={onSortChange} />);
+        const bar = container.querySelector('.tux-stack-sort') as HTMLElement;
+        expect(bar).not.toBeNull();
+        const select = bar.querySelector('select') as HTMLSelectElement;
+        expect(Array.from(select.options).map((o) => o.textContent)).toEqual(['Sort by name', 'Sort by size']);
+        fireEvent.change(select, { target: { value: 'size' } });
+        expect(onSortChange).toHaveBeenLastCalledWith({ key: 'size', direction: 'asc' });
+        // the bar is display:none until the table is narrow, so query inside it
+        fireEvent.click(within(bar).getByText('Ascending'));
+        expect(onSortChange).toHaveBeenLastCalledWith({ key: 'name', direction: 'desc' });
+    });
+
+    it('is absent without onSortChange, without a sortable column, in the terminal look, and with stack off', () => {
+        const none = (el: React.ReactElement) => { const { container, unmount } = render(el); const found = container.querySelector('.tux-stack-sort'); unmount(); return found; };
+        expect(none(<TerminalTable look="studio" columns={cols} rows={data} />)).toBeNull();
+        expect(none(<TerminalTable look="studio" columns={[{ key: 'id' }]} rows={data} onSortChange={() => {}} />)).toBeNull();
+        expect(none(<TerminalTable columns={cols} rows={data} onSortChange={() => {}} />)).toBeNull();
+        expect(none(<TerminalTable look="studio" stack={false} columns={cols} rows={data} onSortChange={() => {}} />)).toBeNull();
     });
 });
