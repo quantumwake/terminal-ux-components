@@ -931,6 +931,17 @@ describe('TerminalTable: a tree (rowDepth, rowGroup, onGroupToggle)', () => {
         expect(screen.getByRole('button', { name: '1 seat sponsored by alice' })).toHaveAttribute('aria-expanded', 'false');
     });
 
+    it('marks each row with aria-level, and the open count button names the rows under it', () => {
+        render(<Tree />);
+        expect(screen.getByText('alice').closest('tr')).toHaveAttribute('aria-level', '1');
+        const toggle = screen.getByRole('button', { name: '1 seat sponsored by alice' });
+        expect(toggle).not.toHaveAttribute('aria-controls');
+        fireEvent.click(toggle);
+        const child = screen.getByText('bot1').closest('tr')!;
+        expect(child).toHaveAttribute('aria-level', '2');
+        expect(screen.getByRole('button', { name: '1 seat sponsored by alice' }).getAttribute('aria-controls')).toBe(child.id);
+    });
+
     it('draws the tree in the terminal look too', () => {
         render(<Tree look="terminal" />);
         fireEvent.click(screen.getByRole('button', { name: '1 seat sponsored by alice' }));

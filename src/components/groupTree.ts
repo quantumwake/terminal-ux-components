@@ -77,14 +77,17 @@ export function groupTree<T>(items: readonly T[], { key, parent, compare }: Grou
         else roots.push(node);
     }
 
-    const order = (list: TreeNode<T>[], depth: number) => {
+    // Sort each level and set the depths with a stack, not recursion, so a
+    // chain of any length does not overflow the call stack.
+    const levels: Array<[TreeNode<T>[], number]> = [[roots, 0]];
+    while (levels.length) {
+        const [list, depth] = levels.pop()!;
         if (compare) list.sort((a, b) => compare(a.item, b.item));
         for (const node of list) {
             node.depth = depth;
-            order(node.children, depth + 1);
+            if (node.children.length) levels.push([node.children, depth + 1]);
         }
-    };
-    order(roots, 0);
+    }
     return roots;
 }
 
@@ -101,13 +104,45 @@ export interface FlatRow<T> {
 /** The rows to show, in order: a row's children follow it only while its group is open. */
 export function flattenTree<T>(roots: readonly TreeNode<T>[], isOpen: (key: string) => boolean): FlatRow<T>[] {
     const out: FlatRow<T>[] = [];
-    const walk = (list: readonly TreeNode<T>[]) => {
-        for (const node of list) {
-            const open = node.children.length > 0 && isOpen(node.key);
-            out.push({ item: node.item, key: node.key, depth: node.depth, count: node.children.length, open });
-            if (open) walk(node.children);
-        }
-    };
-    walk(roots);
+    // Depth first, in order, with a stack (see groupTree).
+    const stack: TreeNode<T>[] = [...roots].reverse();
+    while (stack.length) {
+        const node = stack.pop()!;
+        const open = node.children.length > 0 && isOpen(node.key);
+        out.push({ item: node.item, key: node.key, depth: node.depth, count: node.children.length, open });
+        if (open) for (let i = node.children.length - 1; i >= 0; i--) stack.push(node.children[i]);
+    }
+    return out;
+}
+
+/** The keys of the items that have children: the groups that can open. */
+export function groupKeys<T>(roots: readonly TreeNode<T>[]): string[] {
+    const out: string[] = [];
+    const stack: TreeNode<T>[] = [...roots].reverse();
+    while (stack.length) {
+        const node = stack.pop()!;
+        if (node.children.length) out.push(node.key);
+        for (let i = node.children.length - 1; i >= 0; i--) stack.push(node.children[i]);
+    }
+    return out;
+}
+
+/**
+ * The keys above an item, nearest first: the groups to open so that a link
+ * to the item shows it. Stops at a loop and at a parent not in the list.
+ */
+export function ancestorKeys<T>(items: readonly T[], { key, parent }: Pick<GroupTreeOptions<T>, 'key' | 'parent'>, start: string): string[] {
+    const byKey = new Map<string, T>();
+    for (const item of items) if (!byKey.has(String(key(item)))) byKey.set(String(key(item)), item);
+    const out: string[] = [];
+    const seen = new Set<string>([start]);
+    let at = byKey.get(start);
+    while (at) {
+        const up = parent(at);
+        if (!up || seen.has(String(up)) || !byKey.has(String(up))) break;
+        seen.add(String(up));
+        out.push(String(up));
+        at = byKey.get(String(up));
+    }
     return out;
 }

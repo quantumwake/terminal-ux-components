@@ -569,7 +569,17 @@ export function TerminalTable<T>({
     // The studio look's boxes; undefined for the terminal look, so its DOM
     // is unchanged (no style attribute at all).
     const s = studioLook ? studioStyles(tight) : null;
-    const rowIdOf = (row: T, i: number): string | undefined => rowId?.(row, i) || (focusable ? `${idBase}row-${i}` : undefined);
+    // A tree's rows need ids too: a parent's count button names its rows (aria-controls).
+    const tree = rowDepth !== undefined || rowGroup !== undefined;
+    const rowIdOf = (row: T, i: number): string | undefined => rowId?.(row, i) || (focusable || tree ? `${idBase}row-${i}` : undefined);
+    const depthAt = (i: number) => Math.max(0, Math.floor(rowDepth?.(rows[i], i) ?? 0));
+    // childIds: the ids of the rows directly under row i, while its group shows.
+    const childIds = (i: number): string | undefined => {
+        const d = depthAt(i);
+        const ids: string[] = [];
+        for (let j = i + 1; j < rows.length && depthAt(j) > d; j++) if (depthAt(j) === d + 1) ids.push(rowIdOf(rows[j], j) as string);
+        return ids.length ? ids.join(' ') : undefined;
+    };
     const colSpan = columns.length + (hasSelection ? 1 : 0) + (rowActions ? 1 : 0);
 
     // firstCell is the first column's content: with `renderDetails`, the
@@ -697,6 +707,7 @@ export function TerminalTable<T>({
                             aria-selected={hasSelection ? selected : undefined}
                             aria-current={s && isActive ? 'true' : undefined}
                             data-depth={depth > 0 ? depth : undefined}
+                            aria-level={tree ? depth + 1 : undefined}
                             className={s
                                 ? cx('tux-row', onRowClick && 'tux-row-click', rowClassName && rowClassName(row, i))
                                 : cx(
@@ -754,6 +765,7 @@ export function TerminalTable<T>({
                                                         open={group!.open}
                                                         noun={group!.noun}
                                                         ariaLabel={group!.label}
+                                                        controls={group!.open ? childIds(i) : undefined}
                                                         onToggle={() => onGroupToggle?.(row, i)}
                                                     />
                                                 ) : null}

@@ -490,6 +490,10 @@ person and the agent seats it sponsors).
   item, never dropped. A cycle is broken at its first item in input
   order. Each level is sorted with `compare`, stable. `flattenTree(roots,
   isOpen)` gives the rows to show, with `depth`, `count` and `open`.
+  `groupKeys(roots)` lists the items that have children (the groups);
+  `ancestorKeys(items, { key, parent }, key)` lists the keys above an item,
+  nearest first (the groups to open for a link). None of them recurses, so a
+  chain of any length is safe.
 - New `ListGroup`: a `ListRow` with a count button ("3 sponsored") at its
   right end. The button shows or hides the group (aria-expanded, and
   aria-controls while it shows). A click on the row body still does what
@@ -502,6 +506,8 @@ person and the agent seats it sponsors).
   the whole row is indented 16px per level, with the rule at its left. A
   parent row's first cell gains the same count button, after the
   content; a click on it calls `onGroupToggle`, never `onRowClick`.
+  Each row carries `aria-level` (depth + 1); an open count button names
+  the rows directly under it (`aria-controls`).
   Keys, selection, paging and the keyboard see one flat list. Without
   these props the table is unchanged.
 - New `SortControl`: a sort for a list without column headers, a select

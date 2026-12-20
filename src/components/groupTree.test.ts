@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { groupTree, flattenTree, type TreeNode } from './groupTree';
+import { groupTree, flattenTree, groupKeys, ancestorKeys, type TreeNode } from './groupTree';
 
 interface Seat { u: string; sponsor?: string }
 const opts = { key: (s: Seat) => s.u, parent: (s: Seat) => s.sponsor };
@@ -61,5 +61,44 @@ describe('flattenTree', () => {
     it('counts direct children, and an item without children is never open', () => {
         const rows = flattenTree(roots, () => true);
         expect(rows.map((r) => [r.key, r.count, r.open])).toEqual([['alice', 1, true], ['bot1', 1, true], ['sub', 0, false], ['bob', 0, false]]);
+    });
+});
+
+describe('groupTree: the rules in detail', () => {
+    it('breaks a cycle at the item that comes first in the input, whichever that is', () => {
+        expect(shape(groupTree<Seat>([{ u: 'a', sponsor: 'b' }, { u: 'b', sponsor: 'a' }], opts))).toBe('a(b)');
+        expect(shape(groupTree<Seat>([{ u: 'b', sponsor: 'a' }, { u: 'a', sponsor: 'b' }], opts))).toBe('b(a)');
+        // a cycle of three, entered from its middle
+        expect(shape(groupTree<Seat>([{ u: 'q', sponsor: 'p' }, { u: 'p', sponsor: 'r' }, { u: 'r', sponsor: 'q' }], opts))).toBe('q(r(p))');
+    });
+
+    it('a repeated key with another parent is a top-level item, and nothing sits under it', () => {
+        const roots = groupTree<Seat>([{ u: 'x' }, { u: 'y' }, { u: 'x', sponsor: 'y' }, { u: 'z', sponsor: 'x' }], opts);
+        expect(shape(roots)).toBe('x(z),y,x');
+        expect(roots[2].children).toEqual([]);
+    });
+
+    it('handles a chain of 20,000 without recursion', () => {
+        const items: Seat[] = Array.from({ length: 20000 }, (_, i) => ({ u: 'n' + i, sponsor: i ? 'n' + (i - 1) : undefined }));
+        const roots = groupTree(items, opts);
+        expect(roots).toHaveLength(1);
+        const rows = flattenTree(roots, () => true);
+        expect(rows).toHaveLength(20000);
+        expect(rows[19999].depth).toBe(19999);
+        expect(groupKeys(roots)).toHaveLength(19999);
+        expect(ancestorKeys(items, opts, 'n19999')).toHaveLength(19999);
+    });
+});
+
+describe('groupKeys and ancestorKeys', () => {
+    const items: Seat[] = [{ u: 'alice' }, { u: 'bot1', sponsor: 'alice' }, { u: 'sub', sponsor: 'bot1' }, { u: 'bob' }];
+    it('groupKeys: the items with children, in order', () => {
+        expect(groupKeys(groupTree(items, opts))).toEqual(['alice', 'bot1']);
+    });
+    it('ancestorKeys: nearest first; stops at a loop and at a parent not in the list', () => {
+        expect(ancestorKeys(items, opts, 'sub')).toEqual(['bot1', 'alice']);
+        expect(ancestorKeys(items, opts, 'alice')).toEqual([]);
+        expect(ancestorKeys([{ u: 'a', sponsor: 'b' }, { u: 'b', sponsor: 'a' }], opts, 'a')).toEqual(['b']);
+        expect(ancestorKeys([{ u: 'a', sponsor: 'gone' }], opts, 'a')).toEqual([]);
     });
 });

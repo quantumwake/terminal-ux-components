@@ -6,3 +6,4 @@ dist/
 .vscode/
 coverage/
 examples/dist/
+*.tgz

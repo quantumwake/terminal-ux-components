@@ -34,7 +34,7 @@ export { ListGroup, GroupToggle } from './components/ListGroup';
 export { SortControl } from './components/SortControl';
 export type { SortControlProps, SortControlOption } from './components/SortControl';
 export type { ListGroupProps, GroupToggleProps } from './components/ListGroup';
-export { groupTree, flattenTree } from './components/groupTree';
+export { groupTree, flattenTree, groupKeys, ancestorKeys } from './components/groupTree';
 export type { TreeNode, FlatRow, GroupTreeOptions } from './components/groupTree';
 export { EmptyState } from './components/EmptyState';
 export type { EmptyStateProps } from './components/EmptyState';
