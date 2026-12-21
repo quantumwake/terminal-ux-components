@@ -482,7 +482,8 @@ phone when it is that narrow.
 | `EmptyState` | `title`, `description`, `icon`, `action`, `plain` (no outline), `padding` |
 | `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look. `renderDetails` and `expandedKeys` make rows open in place (see below); `rowId` names each `<tr>` for a deep link |
 
-Changes in 0.23.0: a quiet danger button.
+Changes in 0.23.0: a quiet danger button, and a confirmation that says the
+action.
 
 - `TerminalButton` takes `variant="danger-quiet"`: words in `danger`, no fill
   and no edge; hover draws the edge. Use it for a destructive action that is
@@ -490,6 +491,13 @@ Changes in 0.23.0: a quiet danger button.
   button. The action still asks before it runs. `danger` (filled) stays for
   the button that confirms. Place it on `ground`, `panel` or `card`, where
   `danger` text is at least 4.5:1 in every theme; not on `selected`.
+- `TerminalDialogConfirmation` takes `acceptLabel`, `cancelLabel` and
+  `acceptVariant`. Name the action on the button, with the word of the button
+  that opened the dialog: "Take out of the team" beside "Cancel", never
+  "Confirm" beside "Discard". A caller that gives none of them sees no change.
+- The filled `danger` button writes in `ground` and not in white. White on
+  `danger` was 3.1:1 in the dark themes; `ground` is at least 4.5:1 in all of
+  them. A host with its own `theme.button.danger` keeps its classes.
 
 Changes in 0.22.0: a list shows items under the item they belong to (a
 person and the agent seats it sponsors).

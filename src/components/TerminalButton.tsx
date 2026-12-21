@@ -32,6 +32,20 @@ function primaryLook(hover: boolean): React.CSSProperties {
     };
 }
 
+// The filled danger button: the action of a confirmation. Its words are the
+// page colour, which reads on `danger` at >= 4.5:1 in every theme (white does
+// not: 3.1:1 in the dark ones). A host that sets its own theme.button.danger
+// keeps its classes.
+function dangerLook(hover: boolean): React.CSSProperties {
+    return {
+        background: studio.danger,
+        color: studio.ground,
+        borderColor: studio.danger,
+        filter: hover ? 'brightness(1.08)' : undefined,
+        boxShadow: hover ? `0 0 0 1px ${studio.danger}` : undefined,
+    };
+}
+
 // The quiet danger button: a destructive action that is not what the screen is
 // for ("Remove from organization" at the end of a panel). Words in `danger`, no
 // fill and no edge at rest. Hover draws the edge and not a `selected` fill:
@@ -85,8 +99,13 @@ export const TerminalButton: React.FC<TerminalButtonProps> = ({
     `;
     // The studio primary applies when the host kept the library's primary classes.
     const studioPrimary = variant === 'primary' && !disabled && theme.button.primary === defaultTheme.button.primary;
-    const look = disabled ? undefined : studioPrimary ? primaryLook(hover) : variant === 'danger-quiet' ? quietDangerLook(hover) : undefined;
-    const variantStyle = disabled ? theme.button.disabled : studioPrimary ? '' : variants[variant];
+    const studioDanger = variant === 'danger' && !disabled && theme.button.danger === defaultTheme.button.danger;
+    const look = disabled ? undefined
+        : studioPrimary ? primaryLook(hover)
+        : studioDanger ? dangerLook(hover)
+        : variant === 'danger-quiet' ? quietDangerLook(hover)
+        : undefined;
+    const variantStyle = disabled ? theme.button.disabled : studioPrimary || studioDanger ? '' : variants[variant];
     const sizeStyle = sizes[size];
     const own = typeof style === 'string' ? undefined : style;
 

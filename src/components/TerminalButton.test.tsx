@@ -46,6 +46,28 @@ describe('TerminalButton primary', () => {
     });
 });
 
+describe('TerminalButton danger', () => {
+    it('fills with danger and writes in the page colour, so the words read in every theme', () => {
+        render(<TerminalButton variant="danger">Remove</TerminalButton>);
+        const button = screen.getByRole('button', { name: 'Remove' });
+        expect(button).toHaveInlineStyle({ background: studio.danger, color: studio.ground, borderColor: studio.danger });
+        expect(button.className).not.toContain('text-white');
+    });
+
+    it("keeps a host's own danger classes, and the disabled look", () => {
+        render(
+            <ThemeProvider theme={{ button: { ...defaultTheme.button, danger: 'host-danger' } }}>
+                <TerminalButton variant="danger">Remove</TerminalButton>
+                <TerminalButton variant="danger" disabled>Off</TerminalButton>
+            </ThemeProvider>,
+        );
+        const button = screen.getByRole('button', { name: 'Remove' });
+        expect(button.className).toContain('host-danger');
+        expect(button.style.background).toBe('');
+        expect(screen.getByRole('button', { name: 'Off' }).style.background).toBe('');
+    });
+});
+
 describe('TerminalButton danger-quiet', () => {
     it('writes in danger with no fill and no edge; hover draws the edge only', () => {
         render(<TerminalButton variant="danger-quiet">Remove</TerminalButton>);

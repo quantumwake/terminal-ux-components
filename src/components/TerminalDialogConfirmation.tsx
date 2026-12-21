@@ -12,6 +12,12 @@ export interface TerminalDialogConfirmationProps {
     content?: React.ReactNode;
     onCancel?: () => void;
     onAccept?: () => void;
+    /** What the action button says: the action itself ("Take out of the team"). Default "Confirm". */
+    acceptLabel?: string;
+    /** What the other button says. Default "Discard"; "Cancel" when `acceptLabel` is set. */
+    cancelLabel?: string;
+    /** The look of the action button. `danger` for a removal. Default `secondary`. */
+    acceptVariant?: 'primary' | 'secondary' | 'danger';
 }
 
 export const TerminalDialogConfirmation: React.FC<TerminalDialogConfirmationProps> = ({
@@ -21,6 +27,9 @@ export const TerminalDialogConfirmation: React.FC<TerminalDialogConfirmationProp
     content,
     onCancel,
     onAccept,
+    acceptLabel,
+    cancelLabel = acceptLabel ? 'Cancel' : 'Discard',
+    acceptVariant = 'secondary',
 }) => {
     const theme = useTheme();
 
@@ -42,9 +51,9 @@ export const TerminalDialogConfirmation: React.FC<TerminalDialogConfirmationProp
         <TerminalDialog isOpen={isOpen} onClose={onClose} title={title}>
             <div className="flex flex-col space-y-4">
                 <div className={`break-words ${theme.text}`}>{content}</div>
-                <div className="flex justify-end space-x-2">
-                    <TerminalButton variant="secondary" onClick={handleCancel} icon={<StopIcon className="w-4 h-4" />} children={<span>Discard</span>} />
-                    <TerminalButton variant="secondary" onClick={handleAccept} icon={<DeleteIcon className="w-4 h-4" />} children={<span>Confirm</span>} />
+                <div className="flex flex-wrap justify-end gap-2">
+                    <TerminalButton variant="secondary" onClick={handleCancel} icon={acceptLabel ? undefined : <StopIcon className="w-4 h-4" />} children={<span>{cancelLabel}</span>} />
+                    <TerminalButton variant={acceptVariant} onClick={handleAccept} icon={acceptLabel ? undefined : <DeleteIcon className="w-4 h-4" />} children={<span>{acceptLabel || 'Confirm'}</span>} />
                 </div>
             </div>
         </TerminalDialog>
