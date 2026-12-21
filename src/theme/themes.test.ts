@@ -51,6 +51,8 @@ describe('THEMES', () => {
             expect(contrast(s.textFaint, surface)).toBeGreaterThanOrEqual(4.5);
             expect(contrast(s.accent, surface)).toBeGreaterThanOrEqual(3);
             for (const state of [s.danger, s.warning, s.success, s.info]) expect(contrast(state, surface)).toBeGreaterThanOrEqual(3);
+            // Danger is also the text of the quiet danger button.
+            expect(contrast(s.danger, surface)).toBeGreaterThanOrEqual(4.5);
         }
         expect(contrast(s.textQuiet, s.panel)).toBeGreaterThanOrEqual(3);
         expect(contrast(s.ink, s.accent)).toBeGreaterThanOrEqual(4.5);

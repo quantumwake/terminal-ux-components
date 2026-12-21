@@ -482,6 +482,15 @@ phone when it is that narrow.
 | `EmptyState` | `title`, `description`, `icon`, `action`, `plain` (no outline), `padding` |
 | `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look. `renderDetails` and `expandedKeys` make rows open in place (see below); `rowId` names each `<tr>` for a deep link |
 
+Changes in 0.23.0: a quiet danger button.
+
+- `TerminalButton` takes `variant="danger-quiet"`: words in `danger`, no fill
+  and no edge; hover draws the edge. Use it for a destructive action that is
+  not what the screen is for, at the end of a panel, away from the one filled
+  button. The action still asks before it runs. `danger` (filled) stays for
+  the button that confirms. Place it on `ground`, `panel` or `card`, where
+  `danger` text is at least 4.5:1 in every theme; not on `selected`.
+
 Changes in 0.22.0: a list shows items under the item they belong to (a
 person and the agent seats it sponsors).
 

@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { defaultTheme } from '../theme/defaultTheme';
 import { studio } from '../theme/studio';
@@ -43,5 +43,24 @@ describe('TerminalButton primary', () => {
         );
         expect(screen.getByRole('button', { name: 'Back' }).style.background).toBe('');
         expect(screen.getByRole('button', { name: 'Off' }).className).toContain('text-midnight-text-disabled');
+    });
+});
+
+describe('TerminalButton danger-quiet', () => {
+    it('writes in danger with no fill and no edge; hover draws the edge only', () => {
+        render(<TerminalButton variant="danger-quiet">Remove</TerminalButton>);
+        const button = screen.getByRole('button', { name: 'Remove' });
+        expect(button).toHaveInlineStyle({ background: 'transparent', color: studio.danger, borderColor: 'transparent' });
+        fireEvent.mouseEnter(button);
+        expect(button).toHaveInlineStyle({ background: 'transparent', borderColor: studio.danger });
+        fireEvent.mouseLeave(button);
+        expect(button).toHaveInlineStyle({ borderColor: 'transparent' });
+    });
+
+    it('disabled, it takes the disabled look and no danger colour', () => {
+        render(<TerminalButton variant="danger-quiet" disabled>Remove</TerminalButton>);
+        const button = screen.getByRole('button', { name: 'Remove' });
+        expect(button.className).toContain('text-midnight-text-disabled');
+        expect(button.style.color).toBe('');
     });
 });

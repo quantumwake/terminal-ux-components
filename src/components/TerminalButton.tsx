@@ -3,7 +3,7 @@ import { useTheme, defaultTheme } from '../theme';
 import { studio } from '../theme/studio';
 
 export interface TerminalButtonProps {
-    variant?: 'primary' | 'secondary' | 'danger' | 'success' | 'warning' | 'info' | 'ghost';
+    variant?: 'primary' | 'secondary' | 'danger' | 'danger-quiet' | 'success' | 'warning' | 'info' | 'ghost';
     size?: 'small' | 'default' | 'large';
     disabled?: boolean;
     onClick?: () => void;
@@ -32,6 +32,18 @@ function primaryLook(hover: boolean): React.CSSProperties {
     };
 }
 
+// The quiet danger button: a destructive action that is not what the screen is
+// for ("Remove from organization" at the end of a panel). Words in `danger`, no
+// fill and no edge at rest. Hover draws the edge and not a `selected` fill:
+// danger text does not reach 4.5:1 on `selected` in every theme.
+function quietDangerLook(hover: boolean): React.CSSProperties {
+    return {
+        background: 'transparent',
+        color: studio.danger,
+        borderColor: hover ? studio.danger : 'transparent',
+    };
+}
+
 export const TerminalButton: React.FC<TerminalButtonProps> = ({
     variant = 'primary',
     size = 'default',
@@ -51,6 +63,7 @@ export const TerminalButton: React.FC<TerminalButtonProps> = ({
         primary: theme.button.primary,
         secondary: theme.button.secondary,
         danger: theme.button.danger,
+        'danger-quiet': '',
         success: theme.button.success,
         warning: theme.button.warning,
         info: theme.button.info,
@@ -72,15 +85,16 @@ export const TerminalButton: React.FC<TerminalButtonProps> = ({
     `;
     // The studio primary applies when the host kept the library's primary classes.
     const studioPrimary = variant === 'primary' && !disabled && theme.button.primary === defaultTheme.button.primary;
+    const look = disabled ? undefined : studioPrimary ? primaryLook(hover) : variant === 'danger-quiet' ? quietDangerLook(hover) : undefined;
     const variantStyle = disabled ? theme.button.disabled : studioPrimary ? '' : variants[variant];
     const sizeStyle = sizes[size];
     const own = typeof style === 'string' ? undefined : style;
 
     return (
         <button
-            style={studioPrimary ? { ...primaryLook(hover), ...own } : own}
-            onMouseEnter={studioPrimary ? () => setHover(true) : undefined}
-            onMouseLeave={studioPrimary ? () => setHover(false) : undefined}
+            style={look ? { ...look, ...own } : own}
+            onMouseEnter={look ? () => setHover(true) : undefined}
+            onMouseLeave={look ? () => setHover(false) : undefined}
             data-variant={variant}
             onClick={!disabled ? onClick : undefined}
             disabled={disabled}

@@ -361,7 +361,7 @@ and the shell components' props are summarised in the
 
 | Export | Purpose |
 |---|---|
-| `TerminalButton` **TW** | Button: `primary`, `secondary`, `ghost`, `success`, `info`, `warning`, `danger`; three sizes; an icon. |
+| `TerminalButton` **TW** | Button: `primary`, `secondary`, `ghost`, `success`, `info`, `warning`, `danger`, `danger-quiet`; three sizes; an icon. |
 | `TerminalInput` **TW** | Text input with variants, sizes and a leading icon. |
 | `TerminalLabel` **TW** | Field label with `required` and a description. |
 | `TerminalSelect` **TW** | Native `<select>`; options may be disabled, with a hint. |
