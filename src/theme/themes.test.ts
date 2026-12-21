@@ -12,6 +12,10 @@ function contrast(a: string, b: string): number {
     const [x, y] = [luminance(a), luminance(b)];
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
+// What the CSS filter brightness(by) makes of a colour.
+function brighter(hex: string, by: number): string {
+    return '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * by)).toString(16).padStart(2, '0')).join('');
+}
 
 describe('THEMES', () => {
     it('keeps the ids an app already stores, in the menu order', () => {
@@ -51,7 +55,12 @@ describe('THEMES', () => {
             expect(contrast(s.textFaint, surface)).toBeGreaterThanOrEqual(4.5);
             expect(contrast(s.accent, surface)).toBeGreaterThanOrEqual(3);
             for (const state of [s.danger, s.warning, s.success, s.info]) expect(contrast(state, surface)).toBeGreaterThanOrEqual(3);
+            // Danger is also the text of the quiet danger button, and
+            // `ground` is the text on the filled one.
+            expect(contrast(s.danger, surface)).toBeGreaterThanOrEqual(4.5);
         }
+        // The filled danger button brightens as a whole under the pointer (its words too).
+        expect(contrast(brighter(s.ground, 1.08), brighter(s.danger, 1.08))).toBeGreaterThanOrEqual(4.5);
         expect(contrast(s.textQuiet, s.panel)).toBeGreaterThanOrEqual(3);
         expect(contrast(s.ink, s.accent)).toBeGreaterThanOrEqual(4.5);
         expect(contrast(s.splitter, s.selected)).toBeGreaterThanOrEqual(3);

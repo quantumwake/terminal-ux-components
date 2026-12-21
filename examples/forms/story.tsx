@@ -118,6 +118,7 @@ const Forms: React.FC = () => {
                             <TerminalButton variant="primary">Primary</TerminalButton>
                             <TerminalButton variant="secondary">Secondary</TerminalButton>
                             <TerminalButton variant="ghost">Ghost</TerminalButton>
+                            <TerminalButton variant="danger-quiet">Remove</TerminalButton>
                         </div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                             <TerminalButton variant="success" size="small">Success</TerminalButton>

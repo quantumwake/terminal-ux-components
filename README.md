@@ -361,7 +361,7 @@ and the shell components' props are summarised in the
 
 | Export | Purpose |
 |---|---|
-| `TerminalButton` **TW** | Button: `primary`, `secondary`, `ghost`, `success`, `info`, `warning`, `danger`; three sizes; an icon. |
+| `TerminalButton` **TW** | Button: `primary`, `secondary`, `ghost`, `success`, `info`, `warning`, `danger`, `danger-quiet`; three sizes; an icon. |
 | `TerminalInput` **TW** | Text input with variants, sizes and a leading icon. |
 | `TerminalLabel` **TW** | Field label with `required` and a description. |
 | `TerminalSelect` **TW** | Native `<select>`; options may be disabled, with a hint. |
@@ -397,7 +397,7 @@ and the shell components' props are summarised in the
 | Export | Purpose |
 |---|---|
 | `TerminalDialog` **TW** | Modal dialog (Headless UI): title, close, width as classes or a CSS length. |
-| `TerminalDialogConfirmation` **TW** | A ready-made Discard / Confirm dialog. |
+| `TerminalDialogConfirmation` **TW** | A ready-made question: `acceptLabel` names the action, `acceptVariant="danger"` marks a removal. |
 | `TerminalContextMenu` **TW** | A positioned menu with sub-items (controlled `isOpen` / `setIsOpen`, plus `menuRef`). |
 | `TerminalHoverMenu` **TW** | A row of icon actions with sub-menus. |
 
@@ -469,8 +469,8 @@ const [open, setOpen] = useState(false);
 </TerminalDialog>
 ```
 
-For a quick yes/no with fixed "Discard" / "Confirm" buttons:
-`<TerminalDialogConfirmation isOpen={open} onClose={…} title="Discard changes?" content="…" onAccept={…} />`.
+For a question before a change, with the action on the button and "Cancel" beside it:
+`<TerminalDialogConfirmation isOpen={open} onClose={…} title="Remove the member" content="…" acceptLabel="Remove" acceptVariant="danger" onAccept={…} />`.
 
 ### A settings form
 
@@ -616,8 +616,8 @@ Terse rules for generating correct code with this package.
   `TerminalSlider.onChange(number)`; `TerminalTagField.onTagsChange(tags)`.
 - **Pitfalls**: `TerminalSplit` has no intrinsic size and its panes are
   flex containers; `TerminalTabViewSection.items` is a `Record`, not an
-  array; `TerminalDialogConfirmation`'s buttons are fixed to Discard /
-  Confirm; `StatTile`, `ContentPanel` and `ActionCard` take `span` (of 12)
+  array; `TerminalDialogConfirmation`'s buttons say Discard / Confirm until
+  you give `acceptLabel`; `StatTile`, `ContentPanel` and `ActionCard` take `span` (of 12)
   and belong inside `PanelGrid`; `AppShell` needs a height
   (`height="100vh"` at the page root).
 - **API docs**: the types in `dist/index.d.ts` are the source of truth.

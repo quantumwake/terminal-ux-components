@@ -337,7 +337,9 @@ backdrop close, portal).
   (`'30rem'`, `'640px'`, `'min(90vw, 40rem)'`); a length is applied inline
   and capped at the viewport. Default 28rem, full width on a phone.
 - `TerminalDialogConfirmation` takes `title`, `content`, `onAccept`,
-  `onCancel` and `onClose`, and draws two fixed buttons labelled
-  **Discard** and **Confirm**; either one calls its handler and then
-  `onClose`. For other labels or a danger button, compose `TerminalDialog`
-  with your own `TerminalButton`s (as `examples/showcase` does).
+  `onCancel` and `onClose`, and draws two buttons; either one calls its
+  handler and then `onClose`. Give `acceptLabel` the action itself ("Take
+  out of the team"), and the other button says **Cancel** (`cancelLabel`
+  changes it). `acceptVariant="danger"` is for a removal. With no
+  `acceptLabel` the buttons say **Discard** and **Confirm**, as before
+  0.23.0.

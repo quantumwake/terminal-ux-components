@@ -68,6 +68,7 @@ export const TerminalDialog: React.FC<TerminalDialogProps> = ({
                         </HeadlessDialogTitle>
                         <button
                             onClick={onClose}
+                            aria-label="Close"
                             className="p-1.5 rounded-md text-midnight-text-muted hover:text-midnight-text-primary hover:bg-midnight-raised/50 transition-colors"
                         >
                             <X className="w-4 h-4" />
