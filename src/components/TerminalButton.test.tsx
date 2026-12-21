@@ -54,6 +54,14 @@ describe('TerminalButton danger', () => {
         expect(button.className).not.toContain('text-white');
     });
 
+    it('disabled, it has the disabled look and no danger fill', () => {
+        render(<TerminalButton variant="danger" disabled>Remove</TerminalButton>);
+        const button = screen.getByRole('button', { name: 'Remove' });
+        expect(button.className).toContain('text-midnight-text-disabled');
+        expect(button.style.background).toBe('');
+        expect(button.style.color).toBe('');
+    });
+
     it("keeps a host's own danger classes, and the disabled look", () => {
         render(
             <ThemeProvider theme={{ button: { ...defaultTheme.button, danger: 'host-danger' } }}>
@@ -84,5 +92,12 @@ describe('TerminalButton danger-quiet', () => {
         const button = screen.getByRole('button', { name: 'Remove' });
         expect(button.className).toContain('text-midnight-text-disabled');
         expect(button.style.color).toBe('');
+    });
+
+    it('disabled, it still has no fill and no edge, also under the pointer', () => {
+        render(<TerminalButton variant="danger-quiet" disabled>Remove</TerminalButton>);
+        const button = screen.getByRole('button', { name: 'Remove' });
+        fireEvent.mouseEnter(button);
+        expect(button).toHaveInlineStyle({ background: 'transparent', borderColor: 'transparent' });
     });
 });

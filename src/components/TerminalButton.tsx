@@ -100,7 +100,9 @@ export const TerminalButton: React.FC<TerminalButtonProps> = ({
     // The studio primary applies when the host kept the library's primary classes.
     const studioPrimary = variant === 'primary' && !disabled && theme.button.primary === defaultTheme.button.primary;
     const studioDanger = variant === 'danger' && !disabled && theme.button.danger === defaultTheme.button.danger;
-    const look = disabled ? undefined
+    // Disabled, the quiet button stays quiet: the greyed words, and still no fill and no edge.
+    const quietOff = { background: 'transparent', borderColor: 'transparent' };
+    const look = disabled ? (variant === 'danger-quiet' ? quietOff : undefined)
         : studioPrimary ? primaryLook(hover)
         : studioDanger ? dangerLook(hover)
         : variant === 'danger-quiet' ? quietDangerLook(hover)

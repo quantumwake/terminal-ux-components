@@ -495,9 +495,12 @@ action.
   `acceptVariant`. Name the action on the button, with the word of the button
   that opened the dialog: "Take out of the team" beside "Cancel", never
   "Confirm" beside "Discard". A caller that gives none of them sees no change.
-- The filled `danger` button writes in `ground` and not in white. White on
+- **This one changes in every application that updates.** The filled `danger`
+  button writes in `ground` and not in white. White on
   `danger` was 3.1:1 in the dark themes; `ground` is at least 4.5:1 in all of
-  them. A host with its own `theme.button.danger` keeps its classes.
+  them. Under the pointer it is brighter, and it has no glow. A host with its
+  own `theme.button.danger` keeps its classes.
+- The close button of `TerminalDialog` has a name for screen readers: "Close".
 
 Changes in 0.22.0: a list shows items under the item they belong to (a
 person and the agent seats it sponsors).
