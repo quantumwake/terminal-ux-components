@@ -223,3 +223,7 @@ export { PresenceList } from './components/PresenceList';
 export type { PresenceListProps, PresenceHere, PresenceRecent, PresenceState } from './components/PresenceList';
 export { GateList, gateKinds } from './components/GateList';
 export type { GateListProps, GateRow, GateAction, GateKind } from './components/GateList';
+
+// Alethic studio W1 (0.24.0)
+export { ToastProvider, useToast } from './components/Toast';
+export type { ToastProviderProps, ToastOptions, ToastEntry, ToastApi, ToastTone, ToastPlacement } from './components/Toast';
