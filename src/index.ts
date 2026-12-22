@@ -235,3 +235,5 @@ export { TextDiff } from './components/TextDiff';
 export type { TextDiffProps, TextDiffView } from './components/TextDiff';
 export { diffLines, splitLines } from './components/diffLines';
 export type { DiffLine, DiffKind, DiffResult, DiffOptions } from './components/diffLines';
+export { FileTree, pathsToTreeItems, compareFiles } from './components/FileTree';
+export type { FileTreeProps, FileTreeItem } from './components/FileTree';
