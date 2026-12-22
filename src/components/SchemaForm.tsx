@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useId, useMemo, useState } from 'react';
+import React, { createContext, useContext, useId, useMemo, useRef, useState } from 'react';
 import { studio, radius } from '../theme/studio';
 import { ShellStyles } from './shellStyles';
-import { compileSchema, escapePointer, initialValue, SchemaError, toPointer, validateValue, variantOf } from './jsonSchema';
+import { compileSchema, escapePointer, initialValue, own as ownKey, SchemaError, toPointer, validateValue, variantOf, withRequiredBooleans } from './jsonSchema';
 import type { ArrayNode, FieldError, NumberNode, ObjectNode, OneOfNode, SchemaNode, StringNode } from './jsonSchema';
 
 // SchemaForm draws a form from a JSON Schema (the subset in jsonSchema.ts)
@@ -111,14 +111,22 @@ export const SchemaForm: React.FC<SchemaFormProps> = ({ schema, value, onChange,
         if (compiled.error) onSchemaError?.(compiled.error);
     }, [compiled, onSchemaError]);
 
-    const own = useMemo(() => (compiled.node ? validateValue(compiled.node, value) : []), [compiled, value]);
-    const server = useMemo(() => {
-        const out: FieldError[] = [];
+    // A required true-or-false field that is absent is false (an unticked
+    // box): it is checked and sent as false, never as a missing value.
+    const full = useMemo(() => (compiled.node ? withRequiredBooleans(compiled.node, value) : value), [compiled, value]);
+    const own = useMemo(() => (compiled.node ? validateValue(compiled.node, full) : []), [compiled, full]);
+    // Server problems: those inside errorBase go to their field; the others
+    // are listed at the top of the form with the path as the server wrote it.
+    const [server, elsewhere] = useMemo(() => {
+        const inside: FieldError[] = [];
+        const outside: FieldError[] = [];
         for (const e of errors ?? []) {
+            const message = e.message ?? e.error ?? 'This value is not accepted.';
             const p = toPointer(e.path, errorBase);
-            if (p !== null) out.push({ path: p, message: e.message ?? e.error ?? 'This value is not accepted.' });
+            if (p !== null) inside.push({ path: p, message });
+            else outside.push({ path: e.path, message });
         }
-        return out;
+        return [inside, outside];
     }, [errors, errorBase]);
 
     if (compiled.error) {
@@ -142,7 +150,7 @@ export const SchemaForm: React.FC<SchemaFormProps> = ({ schema, value, onChange,
     const shown = new Set(fieldPaths(root, value, '', fields));
     // The top group draws no problem of its own: one at '' goes in the list.
     if (root.kind === 'object' || root.kind === 'oneOf' || root.kind === 'array') shown.delete('');
-    const loose = [...problems].filter(([p]) => !shown.has(p));
+    const loose = [...elsewhere.map((e) => [e.path, e.message] as const), ...[...problems].filter(([p]) => !shown.has(p))];
 
     const ctx: FormContext = {
         base: formId,
@@ -170,7 +178,10 @@ export const SchemaForm: React.FC<SchemaFormProps> = ({ schema, value, onChange,
             if (first !== undefined) document.getElementById(fieldId(formId, first))?.focus();
             return;
         }
-        onSubmit?.(value);
+        // The page's value gets the false of each unticked required checkbox
+        // too, so the value it holds is the one sent.
+        if (full !== value) onChange(full);
+        onSubmit?.(full);
     };
 
     return (
@@ -181,8 +192,8 @@ export const SchemaForm: React.FC<SchemaFormProps> = ({ schema, value, onChange,
                     <div role="alert" style={{ padding: '10px 12px', borderRadius: radius(6), background: studio.card, borderLeft: `3px solid ${studio.danger}` }}>
                         <div style={{ fontWeight: 600 }}>{loose.length === 1 ? 'One problem' : `${loose.length} problems`}</div>
                         <ul style={{ margin: '4px 0 0', paddingLeft: 18, color: studio.textMuted }}>
-                            {loose.map(([p, m]) => (
-                                <li key={p}>
+                            {loose.map(([p, m], i) => (
+                                <li key={`${i}:${p}`}>
                                     {p ? <span style={{ fontFamily: studio.mono, fontSize: 12 }}>{p} </span> : null}
                                     {m}
                                 </li>
@@ -225,11 +236,11 @@ function fieldPaths(node: SchemaNode, value: unknown, path: string, fields: Reco
     const obj = typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
     switch (node.kind) {
         case 'object':
-            return [path, ...node.properties.flatMap((p) => fieldPaths(p.node, obj[p.name], `${path}/${escapePointer(p.name)}`, fields))];
+            return [path, ...node.properties.flatMap((p) => fieldPaths(p.node, ownKey(obj, p.name), `${path}/${escapePointer(p.name)}`, fields))];
         case 'oneOf': {
             const variant = variantOf(node, value);
             const disc = `${path}/${escapePointer(node.discriminator)}`;
-            return [path, disc, ...(variant ? variant.node.properties.filter((p) => p.name !== node.discriminator).flatMap((p) => fieldPaths(p.node, obj[p.name], `${path}/${escapePointer(p.name)}`, fields)) : [])];
+            return [path, disc, ...(variant ? variant.node.properties.filter((p) => p.name !== node.discriminator).flatMap((p) => fieldPaths(p.node, ownKey(obj, p.name), `${path}/${escapePointer(p.name)}`, fields)) : [])];
         }
         case 'array':
             return [path, ...(Array.isArray(value) ? value.flatMap((v, i) => fieldPaths(node.items, v, `${path}/${i}`, fields)) : [])];
@@ -316,7 +327,7 @@ const ObjectField: React.FC<NodeFieldProps & { node: ObjectNode }> = ({ node, pa
     return (
         <Group path={path} label={label} required={required} description={options(ctx.fields, path)?.description ?? node.description} root={root} remove={remove}>
             {node.properties.map((p) => (
-                <NodeField key={p.name} node={p.node} path={`${path}/${escapePointer(p.name)}`} value={obj[p.name]} onChange={(v) => set(p.name, v)} label={p.node.title ?? words(p.name)} required={p.required} />
+                <NodeField key={p.name} node={p.node} path={`${path}/${escapePointer(p.name)}`} value={ownKey(obj, p.name)} onChange={(v) => set(p.name, v)} label={p.node.title ?? words(p.name)} required={p.required} />
             ))}
         </Group>
     );
@@ -345,7 +356,7 @@ const OneOfField: React.FC<NodeFieldProps & { node: OneOfNode }> = ({ node, path
                               key={`${variant.value}:${p.name}`}
                               node={p.node}
                               path={`${path}/${escapePointer(p.name)}`}
-                              value={obj[p.name]}
+                              value={ownKey(obj, p.name)}
                               onChange={(v) => {
                                   const next = { ...obj };
                                   if (v === undefined) delete next[p.name];
@@ -365,12 +376,18 @@ const ArrayField: React.FC<NodeFieldProps & { node: ArrayNode }> = ({ node, path
     const ctx = useContext(Ctx)!;
     const list = Array.isArray(value) ? value : [];
     const full = node.maxItems !== undefined && list.length >= node.maxItems;
+    // A key for each item, so an item's field state (text that is not a
+    // number yet) moves with the item when one before it is removed.
+    const keys = useRef<{ next: number; ids: number[] }>({ next: 0, ids: [] }).current;
+    while (keys.ids.length < list.length) keys.ids.push(keys.next++);
+    if (keys.ids.length > list.length) keys.ids.length = list.length;
     const set = (i: number, v: unknown) => {
         const next = list.slice();
         next[i] = v === undefined && node.items.kind === 'string' ? '' : v;
         onChange(next);
     };
     const drop = (i: number) => {
+        keys.ids.splice(i, 1);
         const next = list.filter((_, j) => j !== i);
         onChange(next.length === 0 && !required ? undefined : next);
     };
@@ -396,7 +413,7 @@ const ArrayField: React.FC<NodeFieldProps & { node: ArrayNode }> = ({ node, path
                 );
                 const composite = node.items.kind === 'object' || node.items.kind === 'oneOf' || node.items.kind === 'array';
                 return (
-                    <div key={i} style={{ display: 'flex', alignItems: composite ? 'stretch' : 'flex-end', gap: 8 }}>
+                    <div key={keys.ids[i]} style={{ display: 'flex', alignItems: composite ? 'stretch' : 'flex-end', gap: 8 }}>
                         <div style={{ flex: '1 1 auto', minWidth: 0 }}>
                             <NodeField node={node.items} path={`${path}/${i}`} value={item} onChange={(v) => set(i, v)} label={`${itemLabel} ${i + 1}`} required remove={composite ? removeButton : undefined} />
                         </div>
@@ -545,13 +562,22 @@ const NumberInput: React.FC<{
     const outside = typeof value === 'number' ? String(value) : '';
     const [text, setText] = useState(outside);
     const [last, setLast] = useState(outside);
+    // The problem with the text, if it is not a number yet. It belongs to
+    // this field: it follows the field to a new path (an item before it was
+    // removed) and goes away with the field.
+    const [bad, setBad] = useState<string | null>(null);
     const { setDraft } = ctx;
-    // A field that goes away (a removed list item) takes its draft problem with it.
-    React.useEffect(() => () => setDraft(path, null), [path]); // eslint-disable-line react-hooks/exhaustive-deps
+    React.useEffect(() => {
+        if (bad !== null) setDraft(path, bad);
+        return () => setDraft(path, null);
+    }, [path, bad]); // eslint-disable-line react-hooks/exhaustive-deps
     if (outside !== last) {
-        // The page changed the value: show it.
+        // The page changed the value: show it, in place of any draft.
         setLast(outside);
-        if (Number(text) !== value) setText(outside);
+        if (Number(text) !== value || bad !== null) {
+            setText(outside);
+            setBad(null);
+        }
     }
     return (
         <input
@@ -572,15 +598,15 @@ const NumberInput: React.FC<{
                 setText(t);
                 const trimmed = t.trim();
                 if (trimmed === '') {
-                    ctx.setDraft(path, null);
+                    setBad(null);
                     return onChange(undefined);
                 }
                 const n = Number(trimmed);
                 if (!Number.isFinite(n) || (node.kind === 'integer' && !Number.isInteger(n))) {
-                    ctx.setDraft(path, node.kind === 'integer' ? 'Enter a whole number.' : 'Enter a number.');
+                    setBad(node.kind === 'integer' ? 'Enter a whole number.' : 'Enter a number.');
                     return;
                 }
-                ctx.setDraft(path, null);
+                setBad(null);
                 onChange(n);
             }}
             style={{ ...style, fontFamily: studio.mono, fontVariantNumeric: 'tabular-nums' }}

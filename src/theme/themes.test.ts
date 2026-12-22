@@ -80,6 +80,14 @@ describe('THEMES', () => {
         }
     });
 
+    // Line numbers (TextDiff, the CodeEditor gutter) are text a person reads:
+    // they use textFaint, which reads at 4.5:1 on every surface they sit on.
+    // textQuiet does not (2.78:1 on a dusk diff line).
+    it.each(THEMES.map((t) => [t.id, t] as const))('%s: line numbers read on the gutter, the table and a diff line', (_id, t) => {
+        const s = t.studio;
+        for (const surface of [s.panel, s.card, s.diffAdded!, s.diffRemoved!]) expect(contrast(s.textFaint, surface)).toBeGreaterThanOrEqual(4.5);
+    });
+
     it('climbs the ladder: each step is a different surface from the one under it', () => {
         for (const t of THEMES) {
             const s = t.studio;

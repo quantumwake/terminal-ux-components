@@ -9,10 +9,18 @@ export interface CodeProblem {
     message: string;
     /** Default 'error'. */
     severity?: CodeProblemSeverity;
-    /** Offsets in the text (0-based). They win over line and path. */
+    /**
+     * Offsets in the text (0-based, in UTF-16 code units, as JavaScript
+     * strings count). They win over line and path.
+     */
     from?: number;
     to?: number;
-    /** 1-based, as compilers write them. Without a column, the whole line. */
+    /**
+     * 1-based, as compilers write them. Without a column, the whole line.
+     * CRLF, LF and CR alone each end a line. A column counts UTF-16 code
+     * units: a character outside the Basic Multilingual Plane (an emoji)
+     * counts as 2.
+     */
     line?: number;
     column?: number;
     endLine?: number;
@@ -32,20 +40,45 @@ export interface PlacedProblem extends CodeProblem {
     column: number;
 }
 
-function lineStarts(text: string): number[] {
-    const starts = [0];
-    for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) starts.push(i + 1);
-    return starts;
+// The lines of a text: where each starts and where its text ends (before
+// its line ending, which is CRLF, LF or CR alone).
+interface Lines {
+    starts: number[];
+    ends: number[];
 }
 
-function lineEnd(text: string, starts: number[], index: number): number {
-    const next = starts[index + 1];
-    return next === undefined ? text.length : next - 1;
+function linesOf(text: string): Lines {
+    const starts = [0];
+    const ends: number[] = [];
+    for (let i = 0; i < text.length; i++) {
+        const c = text.charCodeAt(i);
+        if (c !== 10 && c !== 13) continue;
+        ends.push(i);
+        if (c === 13 && text.charCodeAt(i + 1) === 10) i++;
+        starts.push(i + 1);
+    }
+    ends.push(text.length);
+    return { starts, ends };
+}
+
+/**
+ * toEditorText gives the text as CodeMirror holds it: each CRLF or CR alone
+ * becomes LF. editorOffset moves an offset in the first text to the same
+ * place in the second.
+ */
+export function toEditorText(text: string): string {
+    return text.replace(/\r\n?/g, '\n');
+}
+
+export function editorOffset(text: string, offset: number): number {
+    let pairs = 0;
+    for (let i = text.indexOf('\r\n'); i >= 0 && i + 1 < offset; i = text.indexOf('\r\n', i + 2)) pairs++;
+    return offset - pairs;
 }
 
 /** placeProblem gives a problem its offsets in `text`. A place outside the text is clamped into it. */
 export function placeProblem(text: string, problem: CodeProblem, json = false): PlacedProblem {
-    const starts = lineStarts(text);
+    const { starts, ends } = linesOf(text);
     const clamp = (n: number) => Math.max(0, Math.min(text.length, Math.floor(n)));
     let from: number;
     let to: number;
@@ -54,12 +87,12 @@ export function placeProblem(text: string, problem: CodeProblem, json = false): 
         to = clamp(typeof problem.to === 'number' ? problem.to : problem.from);
     } else if (typeof problem.line === 'number') {
         const li = Math.max(0, Math.min(starts.length - 1, Math.floor(problem.line) - 1));
-        const end = lineEnd(text, starts, li);
+        const end = ends[li];
         if (typeof problem.column === 'number') {
             from = Math.min(end, starts[li] + Math.max(0, Math.floor(problem.column) - 1));
             if (typeof problem.endLine === 'number' || typeof problem.endColumn === 'number') {
                 const le = Math.max(0, Math.min(starts.length - 1, Math.floor(problem.endLine ?? problem.line) - 1));
-                to = Math.min(lineEnd(text, starts, le), starts[le] + Math.max(0, Math.floor(problem.endColumn ?? 1) - 1));
+                to = Math.min(ends[le], starts[le] + Math.max(0, Math.floor(problem.endColumn ?? 1) - 1));
             } else {
                 // To the end of the word at the column, else one character.
                 const m = /^[\w$]+/.exec(text.slice(from, end));
@@ -72,10 +105,10 @@ export function placeProblem(text: string, problem: CodeProblem, json = false): 
     } else if (json && typeof problem.path === 'string') {
         const r = jsonPointerRange(text, problem.path);
         from = r ? r.from : 0;
-        to = r ? r.to : lineEnd(text, starts, 0);
+        to = r ? r.to : ends[0];
     } else {
         from = 0;
-        to = lineEnd(text, starts, 0);
+        to = ends[0];
     }
     if (to < from) [from, to] = [to, from];
     let li = 0;

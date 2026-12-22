@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef } from 'react';
-import { Annotation, Compartment, EditorSelection, EditorState } from '@codemirror/state';
+import { Annotation, Compartment, EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import type { Extension } from '@codemirror/state';
 import { EditorView, drawSelection, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, placeholder as placeholderExt } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
@@ -11,14 +11,19 @@ import { tags as t } from '@lezer/highlight';
 import { studio, radius } from '../theme/studio';
 import { languageExtension } from './codeLanguages';
 import type { CodeLanguage } from './codeLanguages';
-import { placeProblem } from './codeProblems';
+import { editorOffset, placeProblem, toEditorText } from './codeProblems';
 import type { CodeProblem, PlacedProblem } from './codeProblems';
 
 // CodeEditor edits code on CodeMirror 6: CEL, Lua, JSON or plain text. It is
 // bundled with the page (no CDN), and its colours are the theme tokens, so
 // it repaints with the theme like every other part.
 //
-// - The page owns the text (`value`, `onChange`).
+// - The page owns the text (`value`, `onChange`). A new `value` from the
+//   page is not an edit: it is not in the undo history, and it does not
+//   call onChange. CodeMirror holds line endings as LF: a CRLF or CR text
+//   shows the same, and onChange gives it back with LF.
+// - A read-only editor stays a tab stop: the keyboard can move in it,
+//   select and copy, but not change the text.
 // - `problems` are drawn in the text (an underline, and the message on
 //   hover) and listed under it. Each item in the list is a button that puts
 //   the cursor on the problem. The editor is aria-invalid while it has an
@@ -79,7 +84,7 @@ const theme = EditorView.theme({
     '.cm-content': { caretColor: studio.accent, padding: '6px 0' },
     '.cm-cursor, .cm-dropCursor': { borderLeftColor: studio.accent, borderLeftWidth: '2px' },
     '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: studio.selected },
-    '.cm-gutters': { backgroundColor: studio.panel, color: studio.textQuiet, border: 'none', borderRight: `1px solid ${studio.line}` },
+    '.cm-gutters': { backgroundColor: studio.panel, color: studio.textFaint, border: 'none', borderRight: `1px solid ${studio.line}` },
     '.cm-activeLineGutter': { backgroundColor: studio.selected, color: studio.text },
     '.cm-lineNumbers .cm-gutterElement': { padding: '0 8px 0 10px', fontVariantNumeric: 'tabular-nums' },
     '.cm-placeholder': { color: studio.textFaint },
@@ -134,7 +139,10 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     latest.current = { onChange, onBlur };
     const parts = useRef({ language: new Compartment(), readOnly: new Compartment(), wrap: new Compartment(), numbers: new Compartment(), aria: new Compartment(), tab: new Compartment(), placeholder: new Compartment(), extra: new Compartment(), height: new Compartment() });
 
-    const placed: PlacedProblem[] = useMemo(() => problems.map((p) => placeProblem(value, p, language === 'json')), [problems, value, language]);
+    // The text as the view holds it (LF line endings). Problems are placed in
+    // it; offsets the page gave in `value` move with it.
+    const text = useMemo(() => toEditorText(value), [value]);
+    const placed: PlacedProblem[] = useMemo(() => problems.map((p) => placeProblem(text, inEditorText(value, text, p), language === 'json')), [problems, value, text, language]);
     const hasError = placed.some((p) => p.severity === 'error');
     const listShown = showProblems && placed.length > 0;
     const size = tabSize ?? (language === 'lua' ? 4 : 2);
@@ -150,10 +158,10 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     useEffect(() => {
         const c = parts.current;
         const state = EditorState.create({
-            doc: value,
+            doc: text,
             extensions: [
                 c.language.of(languageExt),
-                c.readOnly.of([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]),
+                c.readOnly.of(EditorState.readOnly.of(readOnly)),
                 c.wrap.of(wrap ? EditorView.lineWrapping : []),
                 c.numbers.of(numbers ? [lineNumbers(), highlightActiveLineGutter()] : []),
                 c.aria.of(EditorView.contentAttributes.of(aria)),
@@ -191,16 +199,18 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
         const v = view.current;
         if (!v) return;
         const now = v.state.doc.toString();
-        if (now === value) return;
-        const head = Math.min(v.state.selection.main.head, value.length);
-        v.dispatch({ changes: { from: 0, to: now.length, insert: value }, selection: EditorSelection.cursor(head), annotations: External.of(true) });
-    }, [value]);
+        if (now === text) return;
+        const head = Math.min(v.state.selection.main.head, text.length);
+        // Not in the undo history: undo must not bring back the text from
+        // before the page changed it (another file), nor call onChange.
+        v.dispatch({ changes: { from: 0, to: now.length, insert: text }, selection: EditorSelection.cursor(head), annotations: [External.of(true), Transaction.addToHistory.of(false)] });
+    }, [text]);
 
     useEffect(() => {
         view.current?.dispatch({ effects: parts.current.language.reconfigure(languageExt) });
     }, [languageExt]);
     useEffect(() => {
-        view.current?.dispatch({ effects: parts.current.readOnly.reconfigure([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]) });
+        view.current?.dispatch({ effects: parts.current.readOnly.reconfigure(EditorState.readOnly.of(readOnly)) });
     }, [readOnly]);
     useEffect(() => {
         view.current?.dispatch({ effects: parts.current.wrap.reconfigure(wrap ? EditorView.lineWrapping : []) });
@@ -231,9 +241,9 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     useEffect(() => {
         const v = view.current;
         if (!v) return;
-        const text = v.state.doc.toString();
+        const doc = v.state.doc.toString();
         const diagnostics: Diagnostic[] = problems.map((p) => {
-            const q = placeProblem(text, p, language === 'json');
+            const q = placeProblem(doc, inEditorText(value, doc, p), language === 'json');
             return { from: q.from, to: q.to, severity: q.severity, message: q.message, source: q.source };
         });
         v.dispatch(setDiagnostics(v.state, diagnostics));
@@ -281,3 +291,11 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
 };
 
 export default CodeEditor;
+
+// inEditorText moves a problem's offsets from the page's text to the view's
+// (CRLF counts 2 in the first, 1 in the second). Lines and columns need no
+// change: placeProblem reads CRLF, LF and CR alone as line endings.
+function inEditorText(value: string, text: string, p: CodeProblem): CodeProblem {
+    if (value === text || (typeof p.from !== 'number' && typeof p.to !== 'number')) return p;
+    return { ...p, from: typeof p.from === 'number' ? editorOffset(value, p.from) : p.from, to: typeof p.to === 'number' ? editorOffset(value, p.to) : p.to };
+}

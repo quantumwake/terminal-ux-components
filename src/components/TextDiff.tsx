@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { studio, radius } from '../theme/studio';
 import { ShellStyles } from './shellStyles';
-import { diffLines } from './diffLines';
+import { diffLines, splitLines } from './diffLines';
 import type { DiffLine } from './diffLines';
 
 // TextDiff shows two versions of a text: unified (one column, removed lines
@@ -98,6 +98,15 @@ function pairs(lines: DiffLine[]): Array<[DiffLine | null, DiffLine | null]> {
 
 export const TextDiff: React.FC<TextDiffProps> = ({ before, after, view = 'unified', onViewChange, beforeLabel = 'Before', afterLabel = 'After', context = 3, wrap = true, maxLines = 20000, label = 'Changes' }) => {
     const [open, setOpen] = useState<Set<number>>(() => new Set());
+    // The before-side number of the first line a fold showed: focus goes to
+    // that row, as the fold's button is gone.
+    const [reveal, setReveal] = useState<number | null>(null);
+    const scroller = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (reveal === null) return;
+        scroller.current?.querySelector<HTMLElement>(`tr[data-before="${reveal}"]`)?.focus();
+        setReveal(null);
+    }, [reveal]);
     const lineCount = useMemo(() => count(before) + count(after), [before, after]);
     const tooLarge = lineCount > maxLines;
     const result = useMemo(() => (tooLarge ? null : diffLines(before, after)), [before, after, tooLarge]);
@@ -118,7 +127,7 @@ export const TextDiff: React.FC<TextDiffProps> = ({ before, after, view = 'unifi
             {result ? (
                 <span style={{ fontSize: 12, color: studio.textFaint }}>
                     <span style={{ fontFamily: studio.mono, color: studio.text }}>+{result.added}</span> added, <span style={{ fontFamily: studio.mono, color: studio.text }}>−{result.removed}</span> removed
-                    {result.added === 0 && result.removed === 0 ? ' · No change' : ''}
+                    {result.added === 0 && result.removed === 0 ? (before === after ? ' · No change' : ' · Only line endings changed') : ''}
                     {!result.exact ? ' · Too many changes to align: shown as one block out and one block in' : ''}
                 </span>
             ) : null}
@@ -139,14 +148,17 @@ export const TextDiff: React.FC<TextDiffProps> = ({ before, after, view = 'unifi
     }
 
     const cell: React.CSSProperties = { padding: '0 10px', fontFamily: studio.mono, fontSize: 12, lineHeight: '20px', whiteSpace: wrap ? 'pre-wrap' : 'pre', overflowWrap: wrap ? 'anywhere' : 'normal', verticalAlign: 'top', color: studio.text };
-    const num: React.CSSProperties = { ...cell, width: '1%', padding: '0 8px', textAlign: 'right', color: studio.textQuiet, whiteSpace: 'nowrap', userSelect: 'none', fontVariantNumeric: 'tabular-nums' };
+    const num: React.CSSProperties = { ...cell, width: '1%', padding: '0 8px', textAlign: 'right', color: studio.textFaint, whiteSpace: 'nowrap', userSelect: 'none', fontVariantNumeric: 'tabular-nums' };
     const surface = (l: DiffLine | null): string | undefined => (!l ? studio.panel : l.kind === 'added' ? studio.diffAdded : l.kind === 'removed' ? studio.diffRemoved : undefined);
     const columns = view === 'split' ? 6 : 4;
 
     const foldRow = (b: Extract<Block, { type: 'fold' }>) => (
         <tr key={`f${b.id}`}>
             <td colSpan={columns} style={{ padding: 0, background: studio.panel }}>
-                <button type="button" className="tux-icon-btn tux-focus" onClick={() => setOpen((s) => new Set(s).add(b.id))} style={{ width: '100%', height: 24, border: 0, background: 'transparent', color: studio.textFaint, font: 'inherit', fontFamily: studio.font, fontSize: 12, textAlign: 'left', padding: '0 10px', cursor: 'pointer' }}>
+                <button type="button" className="tux-icon-btn tux-focus" onClick={() => {
+                        setOpen((s) => new Set(s).add(b.id));
+                        setReveal(b.lines[0].before ?? null);
+                    }} style={{ width: '100%', height: 24, border: 0, background: 'transparent', color: studio.textFaint, font: 'inherit', fontFamily: studio.font, fontSize: 12, textAlign: 'left', padding: '0 10px', cursor: 'pointer' }}>
                     {b.lines.length === 1 ? 'Show 1 unchanged line' : `Show ${b.lines.length} unchanged lines`}
                 </button>
             </td>
@@ -162,7 +174,7 @@ export const TextDiff: React.FC<TextDiffProps> = ({ before, after, view = 'unifi
         if (view === 'split') {
             pairs(b.lines).forEach(([l, r], i) => {
                 rows.push(
-                    <tr key={`${l?.before ?? 'x'}:${r?.after ?? 'x'}:${i}`}>
+                    <tr key={`${l?.before ?? 'x'}:${r?.after ?? 'x'}:${i}`} data-before={l?.kind === 'same' ? l.before : undefined} tabIndex={l?.kind === 'same' ? -1 : undefined} className="tux-focus">
                         <td style={{ ...num, background: surface(l) }}>{l?.before ?? ''}</td>
                         <Sign line={l?.kind === 'same' ? null : l} style={{ ...cell, background: surface(l) }} />
                         <td style={{ ...cell, width: '49%', background: surface(l) }}>{l ? l.text || '\u00a0' : ''}</td>
@@ -175,7 +187,7 @@ export const TextDiff: React.FC<TextDiffProps> = ({ before, after, view = 'unifi
         } else {
             b.lines.forEach((l) => {
                 rows.push(
-                    <tr key={`${l.kind}:${l.before ?? ''}:${l.after ?? ''}`} style={{ background: surface(l) }}>
+                    <tr key={`${l.kind}:${l.before ?? ''}:${l.after ?? ''}`} data-before={l.kind === 'same' ? l.before : undefined} tabIndex={l.kind === 'same' ? -1 : undefined} className="tux-focus" style={{ background: surface(l) }}>
                         <td style={num}>{l.before ?? ''}</td>
                         <td style={num}>{l.after ?? ''}</td>
                         <Sign line={l} style={cell} />
@@ -190,7 +202,8 @@ export const TextDiff: React.FC<TextDiffProps> = ({ before, after, view = 'unifi
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontFamily: studio.font, fontSize: 13, color: studio.text, minWidth: 0 }}>
             <ShellStyles />
             {head}
-            <div className="tux-scroll" style={{ overflow: 'auto', borderRadius: radius(8), background: studio.card }}>
+            {/* A tab stop, so the keyboard can scroll a long or wide diff. */}
+            <div ref={scroller} className="tux-scroll tux-focus" tabIndex={0} style={{ overflow: 'auto', borderRadius: radius(8), background: studio.card }}>
                 <table aria-label={label} style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'auto' }}>
                     <thead>
                         {view === 'split' ? (
@@ -226,12 +239,11 @@ export const TextDiff: React.FC<TextDiffProps> = ({ before, after, view = 'unifi
     );
 };
 
+// count is the number of lines as the diff finds them (splitLines: CRLF, LF
+// and CR alone each end a line; a line ending at the end adds no line).
 function count(text: string): number {
     if (typeof text !== 'string') throw new TypeError('TextDiff: before and after must be strings');
-    if (text === '') return 0;
-    let n = 1;
-    for (let i = 0; i < text.length - 1; i++) if (text.charCodeAt(i) === 10) n++;
-    return n;
+    return splitLines(text).length;
 }
 
 const Sign: React.FC<{ line: DiffLine | null; style: React.CSSProperties }> = ({ line, style }) => {

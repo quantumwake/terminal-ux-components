@@ -519,7 +519,8 @@ Changes in 0.24.0: the parts the Alethic studio needs beside the shell
   pointer is over the stack or focus is in it (WCAG 2.2.1). A danger toast
   and a toast with an action stay until closed. A toast with the id of one
   on screen replaces it. F8 moves focus to the newest toast; Escape closes
-  it. Toasts sit over dialogs (z 60). `useToast()` throws outside the
+  it, and focus goes to the next toast, else back to where it was before.
+  A duration over 2^31 - 1 ms counts as that (about 24.8 days). Toasts sit over dialogs (z 60). `useToast()` throws outside the
   provider, and `show` throws for an unknown tone.
 - New `SchemaForm`, with `compileSchema`, `validateSchemaValue`,
   `schemaInitialValue`, `toPointer` and `SchemaError`: a form from a JSON
@@ -528,17 +529,24 @@ Changes in 0.24.0: the parts the Alethic studio needs beside the shell
   and `required`; strings with `enum`, `const`, `pattern`, `minLength`,
   `maxLength` and `format`; integers and numbers with `minimum` and
   `maximum`; booleans; lists with `items`, `minItems` and `maxItems`;
-  local `$ref`; `allOf` (merged, the keywords beside it win); `oneOf` of
-  objects told apart by one required property with one value (found
-  without the OpenAPI `discriminator`, which the engine drops). Anything
-  else (`anyOf`, `not`, `if`, a remote `$ref`, a `$ref` cycle, a type list,
-  a map) is refused: the form says why and draws no field. Each field has
+  `enum` and `const` on strings, numbers and booleans;
+  local `$ref`; `allOf` (merged so every rule holds: the stricter limit,
+  the values both lists permit, required and properties joined; two
+  different types, patterns or formats are refused); `oneOf` of objects
+  told apart by one required property with one value (found without the
+  OpenAPI `discriminator`, which the engine drops), with the rules beside
+  the `oneOf` applied to each variant. Anything else (`anyOf`, `not`, `if`,
+  a remote `$ref`, a `$ref` cycle, a type list, a map, `enum` or `const` on
+  an object or a list, a property named `__proto__`) is refused: the form
+  says why and draws no field. No rule is dropped. Each field has
   its label (the title, else the name in words), its description and its
   problem tied by `aria-describedby`; a problem sets `aria-invalid`. A
   problem shows after the field loses focus or after a submit; a problem
   from the server shows at once, at its JSON Pointer (the API path form
   `processors[2].settings.model` is read too, with `errorBase` taken off).
-  A problem at a path that is not a field goes in a list at the top. An
+  A problem at a path that is not a field, and a server problem outside
+  `errorBase`, go in a list at the top. A required checkbox with no default
+  is false, not missing. An
   optional field left empty is taken out of the value, so the server
   applies its default; the default shows as the placeholder and in the
   help. Put the form in a dialog; its accept button takes `form={id}`.
@@ -555,16 +563,23 @@ Changes in 0.24.0: the parts the Alethic studio needs beside the shell
   item is a button that selects the problem in the text. The editor is
   `aria-invalid` while it has an error and names the list in
   `aria-describedby`. Tab is not taken (no keyboard trap); Mod-] and Mod-[
-  indent. The CodeMirror packages are dependencies with the lower bounds
-  of `terminal-ux-dashboard-components`' lock file, so an app with both
-  has one copy.
+  indent. A read-only editor stays a tab stop. A new `value` from the page
+  is not in the undo history. Columns count UTF-16 code units. Line numbers
+  are `textFaint` (4.5:1 on `panel`, `card` and the diff surfaces in every
+  theme). The CodeMirror packages are optional peer dependencies, with the
+  lower bounds of `terminal-ux-dashboard-components`' lock file: a page
+  that uses `/code-editor` installs them, and the app has one copy of
+  `@codemirror/state`. A page that does not use it installs nothing more.
 - New `TextDiff`, with `diffLines`: two versions of a text, unified or side
   by side. Each changed line is a sign and a word for screen readers
   (Added, Removed) on `diffAdded` or `diffRemoved`. Runs of unchanged lines
   longer than twice `context` fold to a button. The texts are text nodes,
   never HTML. Past 2000 changed lines the middle is shown as one block out
-  and one block in, and the summary says so; texts over `maxLines` are not
-  compared, and the component says so.
+  and one block in, and the summary says so; texts over `maxLines` (lines
+  ended by CRLF, LF or CR alone) are not compared, and the component says
+  so. Texts that differ only in line endings say "Only line endings
+  changed". Opening a fold puts focus on its first line; the diff area is a
+  tab stop, so the keyboard can scroll it. Line numbers are `textFaint`.
 - New `FileTree`, with `pathsToTreeItems`: files and folders as the
   WAI-ARIA tree pattern on `groupTree` and `flattenTree`. Each row is a
   `treeitem` with `aria-level`, `aria-setsize`, `aria-posinset`, and
@@ -577,9 +592,10 @@ Changes in 0.24.0: the parts the Alethic studio needs beside the shell
 - New `OrganizationSwitcher`: the chip and menu that `TopMenu` draws, as
   its own part, so a page can place it alone. `pending` makes the chip say
   "Switching…" with `aria-busy`, and it does not open, so a second switch
-  cannot start. `filterAt` puts a find field at the top of the menu from
-  that many organizations; every word must match the label or the hint;
-  Down goes from the field into the list. `TopMenu` passes them as
+  cannot start; a switch that starts while the menu has focus closes it
+  and puts focus on the chip. `filterAt` puts a find field at the top of
+  the menu from that many organizations; every word must match the label
+  or the hint; Down goes from the field to the first, Up to the last. `TopMenu` passes them as
   `organizationPending` and `organizationFilterAt`. Without them the chip
   and menu are as before.
 - New tokens `codeKeyword`, `codeString`, `codeNumber`, `codeName`,

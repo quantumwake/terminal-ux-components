@@ -35,7 +35,8 @@ export interface ToastOptions {
     /**
      * Milliseconds on screen. `null` stays until closed. Default: the
      * provider's `duration` (warning: 1.6 times it); `null` for danger and
-     * for a toast with an action.
+     * for a toast with an action. A time over 2^31 - 1 ms (about 24.8
+     * days) counts as 2^31 - 1 ms.
      */
     duration?: number | null;
     /** The word beside the dot. Default: Note, Done, Warning, Error (none for neutral). */
@@ -98,7 +99,20 @@ export const ToastProvider: React.FC<ToastProviderProps> = ({ children, max = 4,
     const [paused, setPaused] = useState({ hover: false, focus: false });
     const [mounted, setMounted] = useState(false);
     const viewport = useRef<HTMLElement>(null);
+    // Where focus was before it went into the stack; it goes back there when
+    // the last toast with focus closes.
+    const returnTo = useRef<HTMLElement | null>(null);
     useEffect(() => setMounted(true), []);
+    // The stack goes away with its last toast, with no mouseleave or blur:
+    // the time must not stay stopped for the next toast.
+    useEffect(() => {
+        if (toasts.length === 0) setPaused((p) => (p.hover || p.focus ? { hover: false, focus: false } : p));
+    }, [toasts.length]);
+    const leaveStack = useCallback(() => {
+        const to = returnTo.current;
+        returnTo.current = null;
+        if (to && to.isConnected) to.focus();
+    }, []);
 
     const dismiss = useCallback((id: string) => setToasts((all) => all.filter((t) => t.id !== id)), []);
     const clear = useCallback(() => setToasts([]), []);
@@ -127,6 +141,8 @@ export const ToastProvider: React.FC<ToastProviderProps> = ({ children, max = 4,
             const items = viewport.current?.querySelectorAll<HTMLElement>('[data-tux-toast]');
             if (!items || items.length === 0) return;
             event.preventDefault();
+            const from = document.activeElement;
+            if (from instanceof HTMLElement && from !== document.body && !viewport.current?.contains(from)) returnTo.current = from;
             items[items.length - 1].focus();
         };
         document.addEventListener('keydown', onKey);
@@ -162,7 +178,11 @@ export const ToastProvider: React.FC<ToastProviderProps> = ({ children, max = 4,
                     aria-label={label}
                     onMouseEnter={() => setPaused((p) => ({ ...p, hover: true }))}
                     onMouseLeave={() => setPaused((p) => ({ ...p, hover: false }))}
-                    onFocus={() => setPaused((p) => ({ ...p, focus: true }))}
+                    onFocus={(event) => {
+                        const from = event.relatedTarget;
+                        if (from instanceof HTMLElement && !event.currentTarget.contains(from)) returnTo.current = from;
+                        setPaused((p) => ({ ...p, focus: true }));
+                    }}
                     onBlur={(event) => {
                         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused((p) => ({ ...p, focus: false }));
                     }}
@@ -176,7 +196,7 @@ export const ToastProvider: React.FC<ToastProviderProps> = ({ children, max = 4,
                 >
                     <ol style={{ display: 'flex', flexDirection: 'column', gap: 8, margin: 0, padding: 0, listStyle: 'none' }}>
                         {toasts.map((t) => (
-                            <ToastItem key={t.id} toast={t} paused={stopped} onDismiss={dismiss} />
+                            <ToastItem key={t.id} toast={t} paused={stopped} onDismiss={dismiss} onLeave={leaveStack} />
                         ))}
                     </ol>
                 </section>
@@ -205,7 +225,11 @@ const Announcement: React.FC<{ toast: ToastEntry }> = ({ toast }) => {
     );
 };
 
-const ToastItem: React.FC<{ toast: ToastEntry; paused: boolean; onDismiss: (id: string) => void }> = ({ toast, paused, onDismiss }) => {
+// setTimeout fires at once for a delay of 2^31 ms or more: longer times are
+// cut to the longest delay it takes (about 24.8 days).
+const LONGEST_DELAY = 2 ** 31 - 1;
+
+const ToastItem: React.FC<{ toast: ToastEntry; paused: boolean; onDismiss: (id: string) => void; onLeave: () => void }> = ({ toast, paused, onDismiss, onLeave }) => {
     const remaining = useRef<number | null>(toast.duration);
     const startedAt = useRef(0);
     const item = useRef<HTMLLIElement>(null);
@@ -218,7 +242,7 @@ const ToastItem: React.FC<{ toast: ToastEntry; paused: boolean; onDismiss: (id: 
     useEffect(() => {
         if (paused || remaining.current === null) return;
         startedAt.current = Date.now();
-        const timer = setTimeout(() => onDismiss(toast.id), Math.max(0, remaining.current));
+        const timer = setTimeout(() => onDismiss(toast.id), Math.min(LONGEST_DELAY, Math.max(0, remaining.current)));
         return () => {
             clearTimeout(timer);
             if (remaining.current !== null) remaining.current -= Date.now() - startedAt.current;
@@ -226,12 +250,16 @@ const ToastItem: React.FC<{ toast: ToastEntry; paused: boolean; onDismiss: (id: 
     }, [paused, toast, onDismiss]);
 
     const close = () => {
-        // Keep focus in the stack: the next toast, else the one before.
+        // Keep focus in the stack: the next toast, else the one before, else
+        // where focus was before it came into the stack.
         const all = Array.from(item.current?.parentElement?.querySelectorAll<HTMLElement>('[data-tux-toast]') ?? []);
         const at = all.indexOf(item.current as HTMLElement);
         const hadFocus = item.current?.contains(document.activeElement) ?? false;
         onDismiss(toast.id);
-        if (hadFocus) (all[at + 1] ?? all[at - 1])?.focus();
+        if (!hadFocus) return;
+        const next = all[at + 1] ?? all[at - 1];
+        if (next) next.focus();
+        else onLeave();
     };
 
     const word = toast.toneLabel ?? TONE_WORD[toast.tone];

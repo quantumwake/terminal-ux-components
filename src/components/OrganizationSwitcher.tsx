@@ -70,9 +70,13 @@ export const OrganizationSwitcher: React.FC<OrganizationSwitcherProps> = ({ curr
         if (focusChip) chip.current?.focus();
     };
 
-    // A switch that starts closes the menu.
+    // A switch that starts closes the menu. Focus in the menu goes back to
+    // the chip, so it does not fall to the page body.
     useEffect(() => {
-        if (pending) setOpen(false);
+        if (!pending || !open) return;
+        const active = document.activeElement;
+        close(Boolean(active && (menu.current?.contains(active) || find.current === active)));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pending]);
 
     useEffect(() => {
@@ -91,6 +95,8 @@ export const OrganizationSwitcher: React.FC<OrganizationSwitcherProps> = ({ curr
             if (event.key === 'End') return all[all.length - 1]?.focus();
             const at = all.indexOf(document.activeElement as HTMLElement);
             if (event.key === 'ArrowUp' && at === 0 && find.current) return find.current.focus();
+            // From the find field (at -1): ArrowDown goes to the first, ArrowUp to the last.
+            if (at < 0) return (event.key === 'ArrowDown' ? all[0] : all[all.length - 1])?.focus();
             const step = event.key === 'ArrowDown' ? 1 : -1;
             all[(at + step + all.length) % all.length]?.focus();
         };

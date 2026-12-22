@@ -146,11 +146,12 @@ describe('CodeEditor', () => {
         expect(spy).not.toHaveBeenCalled();
     });
 
-    it('read only: the text cannot change, and the box says so', () => {
+    it('read only: the text cannot change, the box says so, and it stays a tab stop', () => {
         const { container } = render(<CodeEditor language="json" label="Body" value={'{"a": 1}'} readOnly />);
         const box = screen.getByRole('textbox', { name: 'Body' });
         expect(box).toHaveAttribute('aria-readonly', 'true');
-        expect(box).toHaveAttribute('contenteditable', 'false');
+        // Editable DOM, read-only state: the keyboard can reach it, move and select.
+        expect(box).toHaveAttribute('contenteditable', 'true');
         expect(viewOf(container).state.readOnly).toBe(true);
     });
 

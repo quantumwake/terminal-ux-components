@@ -70,6 +70,7 @@ npm install @quantumwake/terminal-ux-components \
 | `lucide-react` | `>=0.4` | Icons in checkboxes, tag fields, menus, tab views, dialogs and more. |
 | `@headlessui/react` | `>=2` | `TerminalDialog`, `TerminalDialogConfirmation`, `TerminalDropdown`, `TerminalDataTable2`. |
 | `@heroicons/react` | `>=2` | `TerminalDropdown`, `TerminalDialogConfirmation`. |
+| `@codemirror/*` (state, view, commands, language, lint, search, lang-json, legacy-modes), `@lezer/highlight` | see `package.json` | Only the `/code-editor` entry (`CodeEditor`). Optional: the main entry never imports them. |
 
 > **Install all three of `lucide-react`, `@headlessui/react` and
 > `@heroicons/react`**, even though `package.json` marks them optional. The
@@ -82,10 +83,17 @@ files marked `'use client'`.
 
 **The code editor** is a second entry,
 `@quantumwake/terminal-ux-components/code-editor`, so a page that does not
-edit code does not load CodeMirror. The CodeMirror packages
-(`@codemirror/*`, `@lezer/highlight`) are dependencies of this package, not
-peers: npm installs them, and an app that also has
-`terminal-ux-dashboard-components` gets one copy of each.
+edit code does not load CodeMirror. The CodeMirror packages are optional
+peer dependencies: an app that does not use the code editor does not
+install them. An app that uses `/code-editor` installs them itself:
+
+```bash
+npm install @codemirror/state @codemirror/view @codemirror/commands @codemirror/language @codemirror/lint @codemirror/search @codemirror/lang-json @codemirror/legacy-modes @lezer/highlight
+```
+
+As peers they are the app's own copies, so the app, this package and
+`terminal-ux-dashboard-components` share one `@codemirror/state` (two
+copies break CodeMirror's extension checks).
 
 ## Styling setup
 
@@ -586,7 +594,8 @@ Terse rules for generating correct code with this package.
 - **Import** every component, hook, type and token from the package root:
   `import { TerminalTable, studio } from '@quantumwake/terminal-ux-components'`.
   The one subpath is `@quantumwake/terminal-ux-components/code-editor`
-  (`CodeEditor` and its helpers). There are no default exports. Types:
+  (`CodeEditor` and its helpers); it needs the CodeMirror optional peers
+  installed (`@codemirror/*`, `@lezer/highlight`, see Install). There are no default exports. Types:
   `import type { TerminalTableColumn } from '@quantumwake/terminal-ux-components'`.
 - **Peers**: install `react` and `react-dom` (18+), `lucide-react`,
   `@headlessui/react`, `@heroicons/react`; the bundle entry imports all of

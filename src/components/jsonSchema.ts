@@ -50,6 +50,8 @@ export interface NumberNode extends Common {
 }
 export interface BooleanNode extends Common {
     kind: 'boolean';
+    /** The values permitted (`const: true` is [true]). */
+    enum?: boolean[];
 }
 export interface ArrayNode extends Common {
     kind: 'array';
@@ -99,6 +101,12 @@ type Raw = { [keyword: string]: unknown };
 
 const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+/** hasOwn: a key of the object itself, never one of Object.prototype ('constructor', '__proto__'). */
+export const hasOwn = (o: object, key: string): boolean => Object.prototype.hasOwnProperty.call(o, key);
+
+/** own reads a key of the object itself; a name of Object.prototype gives undefined. */
+export const own = (o: unknown, key: string): unknown => (isObject(o) && hasOwn(o, key) ? o[key] : undefined);
+
 export function escapePointer(token: string): string {
     return token.replace(/~/g, '~0').replace(/\//g, '~1');
 }
@@ -139,7 +147,7 @@ function resolveRef(root: JsonSchema, ref: string, at: string): JsonSchema {
     if (pointer !== '' && !pointer.startsWith('/')) throw new SchemaError(at, `a $ref by anchor is not supported: ${ref}`);
     let here: unknown = root;
     for (const token of pointer.split('/').slice(1).map(unescapePointer)) {
-        if (!isObject(here) || !(token in here)) throw new SchemaError(at, `$ref names nothing: ${ref}`);
+        if (!isObject(here) || !hasOwn(here, token)) throw new SchemaError(at, `$ref names nothing: ${ref}`);
         here = here[token];
     }
     if (typeof here !== 'boolean' && !isObject(here)) throw new SchemaError(at, `$ref names something that is not a schema: ${ref}`);
@@ -198,15 +206,20 @@ export function compileSchema(schema: unknown): SchemaNode {
 
         if (s.oneOf !== undefined) return buildOneOf(s, common, at, depth, branch);
 
+        const values = s.enum !== undefined ? s.enum : s.const !== undefined ? [s.const] : undefined;
+        if (values !== undefined && (!Array.isArray(values) || values.length === 0)) throw new SchemaError(at, 'enum is not a list of values');
+        const all = (t: string) => Array.isArray(values) && values.every((v) => typeof v === t);
         let type = s.type;
         if (Array.isArray(type)) throw new SchemaError(at, 'a list of types is not supported');
         if (type === undefined) {
             if (s.properties !== undefined) type = 'object';
             else if (s.items !== undefined) type = 'array';
-            else if (Array.isArray(s.enum) && s.enum.every((v) => typeof v === 'string')) type = 'string';
-            else if (typeof s.const === 'string') type = 'string';
+            else if (all('string')) type = 'string';
+            else if (all('number')) type = 'number';
+            else if (all('boolean')) type = 'boolean';
             else throw new SchemaError(at, 'the schema has no type');
         }
+        if ((type === 'object' || type === 'array') && values !== undefined) throw new SchemaError(at, `${s.enum !== undefined ? 'enum' : 'const'} on ${type === 'object' ? 'an object' : 'a list'} is not supported`);
         if (typeof type !== 'string' || !TYPES.has(type)) throw new SchemaError(at, `the type "${String(type)}" is not supported`);
 
         switch (type) {
@@ -217,6 +230,7 @@ export function compileSchema(schema: unknown): SchemaNode {
                 if (!Array.isArray(required) || required.some((r) => typeof r !== 'string')) throw new SchemaError(at, 'required is not a list of names');
                 if (isObject(s.additionalProperties)) throw new SchemaError(at, 'additionalProperties with a schema (a map) is not supported');
                 const names = Object.keys(props);
+                if (names.includes('__proto__')) throw new SchemaError(at, 'a property named "__proto__" is not supported');
                 for (const r of required as string[]) if (!names.includes(r)) throw new SchemaError(at, `"${r}" is required but has no schema`);
                 return {
                     ...common,
@@ -231,9 +245,8 @@ export function compileSchema(schema: unknown): SchemaNode {
             }
             case 'string': {
                 const node: StringNode = { ...common, kind: 'string' };
-                const values = s.enum ?? (s.const !== undefined ? [s.const] : undefined);
                 if (values !== undefined) {
-                    if (!Array.isArray(values) || values.length === 0 || values.some((v) => typeof v !== 'string')) throw new SchemaError(at, 'enum is not a list of strings');
+                    if (!all('string')) throw new SchemaError(at, 'enum is not a list of strings');
                     node.enum = values as string[];
                 }
                 if (s.pattern !== undefined) {
@@ -252,9 +265,9 @@ export function compileSchema(schema: unknown): SchemaNode {
             case 'integer':
             case 'number': {
                 const node: NumberNode = { ...common, kind: type };
-                if (s.enum !== undefined) {
-                    if (!Array.isArray(s.enum) || s.enum.length === 0 || s.enum.some((v) => typeof v !== 'number')) throw new SchemaError(at, 'enum is not a list of numbers');
-                    node.enum = s.enum as number[];
+                if (values !== undefined) {
+                    if (!all('number')) throw new SchemaError(at, 'enum is not a list of numbers');
+                    node.enum = values as number[];
                 }
                 for (const k of ['minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'] as const) {
                     if (s[k] === undefined) continue;
@@ -263,8 +276,14 @@ export function compileSchema(schema: unknown): SchemaNode {
                 }
                 return node;
             }
-            case 'boolean':
-                return { ...common, kind: 'boolean' };
+            case 'boolean': {
+                const node: BooleanNode = { ...common, kind: 'boolean' };
+                if (values !== undefined) {
+                    if (!all('boolean')) throw new SchemaError(at, 'enum is not a list of true and false');
+                    node.enum = values as boolean[];
+                }
+                return node;
+            }
             case 'array': {
                 if (s.items === undefined || Array.isArray(s.items)) throw new SchemaError(at, 'an array needs one items schema');
                 const node: ArrayNode = { ...common, kind: 'array', items: build(s.items as JsonSchema, `${at}/items`, depth + 1, branch) };
@@ -278,7 +297,12 @@ export function compileSchema(schema: unknown): SchemaNode {
 
     const buildOneOf = (s: Raw, common: Common, at: string, depth: number, refs: string[]): OneOfNode => {
         if (!Array.isArray(s.oneOf) || s.oneOf.length === 0) throw new SchemaError(at, 'oneOf is not a list of schemas');
-        const variants = s.oneOf.map((v, i) => build(v as JsonSchema, `${at}/oneOf/${i}`, depth + 1, refs));
+        // The rules beside oneOf (type, properties, required, …) apply to
+        // each variant: they are joined to it as an allOf, never dropped.
+        const beside: Raw = {};
+        for (const [k, v] of Object.entries(s)) if (k !== 'oneOf' && !ANNOTATIONS.has(k)) beside[k] = v;
+        const shared = Object.keys(beside).length > 0;
+        const variants = s.oneOf.map((v, i) => build(shared ? { allOf: [beside, v as JsonSchema] } : (v as JsonSchema), `${at}/oneOf/${i}`, depth + 1, refs));
         if (variants.some((v) => v.kind !== 'object')) throw new SchemaError(at, 'oneOf is supported only for objects');
         const objects = variants as ObjectNode[];
         const single = (o: ObjectNode, name: string) => {
@@ -303,13 +327,58 @@ export function compileSchema(schema: unknown): SchemaNode {
     return build(schema, '', 0, []);
 }
 
+const LOWER = new Set(['minimum', 'exclusiveMinimum', 'minLength', 'minItems']);
+const UPPER = new Set(['maximum', 'exclusiveMaximum', 'maxLength', 'maxItems']);
+const same = (x: unknown, y: unknown) => JSON.stringify(x) === JSON.stringify(y);
+
+// merge joins two keyword maps as an allOf does: every rule of both holds.
+// Limits keep the stricter one, value lists keep what both permit, required
+// and properties join (a property in both is an allOf of its two schemas),
+// additionalProperties false wins. Two rules that cannot be one (two types,
+// two patterns, two formats, two oneOf) are refused. Annotations (title,
+// description, default) take the later one.
 function merge(a: Raw, b: Raw, at: string): Raw {
     const out: Raw = { ...a };
     for (const [k, v] of Object.entries(b)) {
-        if (k === 'type' && out.type !== undefined && v !== out.type) throw new SchemaError(at, `allOf joins the types "${String(out.type)}" and "${String(v)}"`);
-        if (k === 'required' && Array.isArray(out.required) && Array.isArray(v)) out.required = [...new Set([...(out.required as unknown[]), ...v])];
-        else if (k === 'properties' && isObject(out.properties) && isObject(v)) out.properties = { ...out.properties, ...v };
-        else out[k] = v;
+        if (!hasOwn(out, k)) {
+            out[k] = v;
+            continue;
+        }
+        const was = out[k];
+        if (k === 'type') {
+            if (v !== was) throw new SchemaError(at, `allOf joins the types "${String(was)}" and "${String(v)}"`);
+        } else if (k === 'required' && Array.isArray(was) && Array.isArray(v)) {
+            out.required = [...new Set([...was, ...v])];
+        } else if (k === 'properties' && isObject(was) && isObject(v)) {
+            const props: Raw = { ...was };
+            for (const [name, schema] of Object.entries(v)) props[name] = hasOwn(props, name) ? { allOf: [props[name], schema] } : schema;
+            out.properties = props;
+        } else if (k === 'items') {
+            out.items = same(was, v) ? v : { allOf: [was, v] };
+        } else if (LOWER.has(k) && typeof was === 'number' && typeof v === 'number') {
+            out[k] = Math.max(was, v);
+        } else if (UPPER.has(k) && typeof was === 'number' && typeof v === 'number') {
+            out[k] = Math.min(was, v);
+        } else if (k === 'additionalProperties') {
+            out[k] = was === false || v === false ? false : v;
+        } else if (k === 'readOnly') {
+            out[k] = was === true || v === true;
+        } else if (k === 'pattern' || k === 'format' || k === 'oneOf') {
+            if (!same(was, v)) throw new SchemaError(at, `allOf joins two different ${k === 'oneOf' ? 'oneOf lists' : `${k}s`}`);
+        } else if (k !== 'enum' && k !== 'const') {
+            out[k] = v;
+        }
+    }
+    // enum and const: the values that both sides permit.
+    const listOf = (m: Raw) => (hasOwn(m, 'enum') ? m.enum : hasOwn(m, 'const') ? [m.const] : undefined);
+    const la = listOf(a);
+    const lb = listOf(b);
+    if (la !== undefined && lb !== undefined) {
+        if (!Array.isArray(la) || !Array.isArray(lb)) throw new SchemaError(at, 'enum is not a list of values');
+        const both = la.filter((x) => lb.some((y) => same(x, y)));
+        if (both.length === 0) throw new SchemaError(at, 'allOf permits no value: the enum and const lists have nothing in common');
+        delete out.const;
+        out.enum = both;
     }
     return out;
 }
@@ -336,7 +405,7 @@ const FORMATS: Record<string, { test: (v: string) => boolean; message: string }>
 /** The variant of a oneOf that a value is, by its discriminator; else undefined. */
 export function variantOf(node: OneOfNode, value: unknown) {
     if (!isObject(value)) return undefined;
-    return node.variants.find((v) => v.value === value[node.discriminator]);
+    return node.variants.find((v) => v.value === own(value, node.discriminator));
 }
 
 /**
@@ -355,7 +424,7 @@ export function validateValue(node: SchemaNode, value: unknown, path = ''): Fiel
                 break;
             }
             for (const p of node.properties) {
-                const v = value[p.name];
+                const v = own(value, p.name);
                 const at = `${path}/${escapePointer(p.name)}`;
                 if (v === undefined) {
                     if (p.required) add(at, p.node.kind === 'string' && p.node.enum ? 'Select a value.' : p.node.kind === 'oneOf' ? 'Select a type.' : 'Enter a value.');
@@ -407,6 +476,7 @@ export function validateValue(node: SchemaNode, value: unknown, path = ''): Fiel
         }
         case 'boolean':
             if (typeof value !== 'boolean') add(path, 'The value has the wrong type: it must be true or false.');
+            else if (node.enum && !node.enum.includes(value)) add(path, node.enum.length === 1 ? (node.enum[0] ? 'This must be on.' : 'This must be off.') : 'Select one of the values in the list.');
             break;
         case 'array': {
             if (!Array.isArray(value)) {
@@ -436,7 +506,16 @@ export function initialValue(node: SchemaNode): unknown {
             const out: Raw = {};
             for (const p of node.properties) {
                 if (!p.required) continue;
-                const v = p.node.default !== undefined ? structuredCloneSafe(p.node.default) : p.node.kind === 'object' || p.node.kind === 'oneOf' ? initialValue(p.node) : p.node.kind === 'string' && p.node.enum?.length === 1 ? p.node.enum[0] : undefined;
+                const v =
+                    p.node.default !== undefined
+                        ? structuredCloneSafe(p.node.default)
+                        : p.node.kind === 'object' || p.node.kind === 'oneOf'
+                          ? initialValue(p.node)
+                          : (p.node.kind === 'string' || p.node.kind === 'boolean' || p.node.kind === 'integer' || p.node.kind === 'number') && p.node.enum?.length === 1
+                            ? p.node.enum[0]
+                            : p.node.kind === 'boolean'
+                              ? false
+                              : undefined;
                 if (v !== undefined) out[p.name] = v;
             }
             return out;
@@ -461,9 +540,50 @@ export function valueAt(value: unknown, pointer: string): unknown {
     if (pointer === '') return value;
     let here: unknown = value;
     for (const token of pointer.split('/').slice(1).map(unescapePointer)) {
-        if (Array.isArray(here)) here = here[Number(token)];
-        else if (isObject(here)) here = here[token];
+        if (Array.isArray(here)) here = /^\d+$/.test(token) ? here[Number(token)] : undefined;
+        else if (isObject(here)) here = own(here, token);
         else return undefined;
     }
     return here;
+}
+
+/**
+ * withRequiredBooleans sets each required true-or-false field that is
+ * absent to its default, else false: an unticked box is a value, not a
+ * missing one. The same value comes back when nothing is absent.
+ */
+export function withRequiredBooleans(node: SchemaNode, value: unknown): unknown {
+    switch (node.kind) {
+        case 'object': {
+            if (!isObject(value)) return value;
+            let out: Raw | null = null;
+            for (const p of node.properties) {
+                const v = own(value, p.name);
+                let next = v;
+                if (v === undefined && p.required && p.node.kind === 'boolean') next = typeof p.node.default === 'boolean' ? p.node.default : p.node.enum?.length === 1 ? p.node.enum[0] : false;
+                else if (v !== undefined) next = withRequiredBooleans(p.node, v);
+                if (next !== v) {
+                    out = out ?? { ...value };
+                    out[p.name] = next;
+                }
+            }
+            return out ?? value;
+        }
+        case 'oneOf': {
+            const variant = variantOf(node, value);
+            return variant ? withRequiredBooleans(variant.node, value) : value;
+        }
+        case 'array': {
+            if (!Array.isArray(value)) return value;
+            let changed = false;
+            const next = value.map((v) => {
+                const w = v === undefined ? v : withRequiredBooleans(node.items, v);
+                if (w !== v) changed = true;
+                return w;
+            });
+            return changed ? next : value;
+        }
+        default:
+            return value;
+    }
 }

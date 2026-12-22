@@ -109,7 +109,7 @@ describe('SchemaForm', () => {
                 errors={[
                     { path: 'processors[2].settings.model', error: 'The provider has no such model.' },
                     { path: 'processors[2]', error: 'The processor has no route.' },
-                    { path: 'states[0].name', error: 'Not for this form.' },
+                    { path: 'states[0].name', error: 'The state name is taken.' },
                 ]}
             />,
         );
@@ -118,7 +118,8 @@ describe('SchemaForm', () => {
         expect(model).toHaveAccessibleDescription(/The provider has no such model\./);
         const list = screen.getByRole('alert');
         expect(list).toHaveTextContent('The processor has no route.');
-        expect(list).not.toHaveTextContent('Not for this form.');
+        // A problem outside errorBase is listed with its own path, never dropped.
+        expect(list).toHaveTextContent('states[0].name The state name is taken.');
     });
 
     it('draws a oneOf as a type select, and a new type starts with its own required fields', () => {

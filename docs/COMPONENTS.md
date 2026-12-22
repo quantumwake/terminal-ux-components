@@ -382,9 +382,14 @@ const [value, setValue] = useState(() => schemaInitialValue(compileSchema(kind.c
   form (`settings.key[0]`). A `fields` key may use `*` as a list index.
 - **When problems show**: the schema's after the field loses focus or after
   a submit (`showErrors` shows them at once); the server's (`errors`) at
-  once. A problem whose path is not a field on screen goes into the list at
-  the top. Text in a number field that is not a number yet stays on screen
-  with its problem, and the value does not change until it is a number.
+  once. A problem whose path is not a field on screen, or a server problem
+  outside `errorBase`, goes into the list at the top (never dropped). Text
+  in a number field that is not a number yet stays on screen with its
+  problem, and the value does not change until it is a number; the problem
+  goes with its field (a removed list item takes it away) and a new value
+  from the page replaces it.
+- **A required checkbox** with no default counts as unticked: false, not a
+  missing value; the submit sends `false`.
 - **Empty optional fields** leave the value, so the server applies its
   default. A list item that is emptied stays as `''` (it keeps its place).
 - **A custom field** (`render`) gets `{ id, path, node, value, onChange,
@@ -407,16 +412,23 @@ import { CodeEditor, isCodeLanguage } from '@quantumwake/terminal-ux-components/
 ```
 
 - A separate entry, so the main bundle has no CodeMirror. `@codemirror/*`
-  and `@lezer/highlight` are dependencies (npm installs them).
+  and `@lezer/highlight` are optional peer dependencies: a page that uses
+  this entry installs them (`npm install @codemirror/state @codemirror/view @codemirror/commands @codemirror/language @codemirror/lint @codemirror/search @codemirror/lang-json @codemirror/legacy-modes @lezer/highlight`), so it has one copy of
+  `@codemirror/state`.
 - `problems` items: `{ message, severity ('error' | 'warning' | 'info'),
   source }` and one place: `from`/`to` (offsets), or `line`/`column`
   (1-based, with optional `endLine`/`endColumn`; a column alone covers the
   word there, a line alone the whole line), or `path` (a JSON Pointer, JSON
-  only). Places outside the text are clamped. `placeProblem(text,
-  problem, json)` gives the offsets and the `line:column` the list shows.
+  only). Places outside the text are clamped. Offsets and columns count
+  UTF-16 code units (an emoji is 2); CRLF, LF and CR alone each end a line.
+  `placeProblem(text, problem, json)` gives the offsets and the
+  `line:column` the list shows.
 - The page owns the text: an edit calls `onChange`; a new `value` from the
-  page replaces the text and does not call `onChange`.
-- `readOnly` makes the content not editable and `aria-readonly`.
+  page replaces the text, does not call `onChange`, and is not in the undo
+  history (undo never brings back the text of the file before). CodeMirror
+  holds line endings as LF: `onChange` gives LF text.
+- `readOnly` keeps the text from changing and sets `aria-readonly`; the
+  editor stays a tab stop, so the keyboard can move, select and copy.
   `extensions` adds CodeMirror extensions (completion for the columns of a
   state). Tab moves focus on; Mod-] and Mod-[ indent; Mod-F finds.
 - `language` must be one of `CODE_LANGUAGES`; another throws a
