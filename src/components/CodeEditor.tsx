@@ -60,6 +60,7 @@ export interface CodeEditorProps {
 
 const External = Annotation.define<boolean>();
 const NO_EXTENSIONS: Extension[] = [];
+const NO_PROBLEMS: readonly CodeProblem[] = [];
 
 const highlight = HighlightStyle.define([
     { tag: [t.keyword, t.controlKeyword, t.operatorKeyword, t.definitionKeyword, t.moduleKeyword, t.modifier, t.self], color: studio.codeKeyword },
@@ -110,7 +111,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     language,
     label,
     readOnly = false,
-    problems = [],
+    problems = NO_PROBLEMS,
     showProblems = true,
     lineNumbers: numbers = true,
     wrap = false,
