@@ -66,6 +66,20 @@ describe('THEMES', () => {
         expect(contrast(s.splitter, s.selected)).toBeGreaterThanOrEqual(3);
     });
 
+    it.each(THEMES.map((t) => [t.id, t] as const))('%s: code colours read as text, and text reads on a diff line', (_id, t) => {
+        const s = t.studio;
+        for (const surface of [s.ground, s.panel, s.card]) {
+            for (const code of [s.codeKeyword, s.codeString, s.codeNumber, s.codeName, s.codeComment]) expect(contrast(code!, surface)).toBeGreaterThanOrEqual(4.5);
+        }
+        for (const [line, mark] of [[s.diffAdded!, s.success], [s.diffRemoved!, s.danger]]) {
+            expect(contrast(s.text, line)).toBeGreaterThanOrEqual(7);
+            expect(contrast(s.textFaint, line)).toBeGreaterThanOrEqual(4.5);
+            // The + and − marks are drawn in the state colour.
+            expect(contrast(mark, line)).toBeGreaterThanOrEqual(3);
+            expect(line).not.toBe(s.card);
+        }
+    });
+
     it('climbs the ladder: each step is a different surface from the one under it', () => {
         for (const t of THEMES) {
             const s = t.studio;

@@ -86,6 +86,7 @@ const graphite: ThemeDefinition = {
         rule: '#313237', threadRule: '#2d2e33', activeSurface: '#302a25', splitter: '#8a8b93', waiting: '#f2cf4a',
         chip: '#3d2c20', paneFocus: '#2c2d32', grip: '#74757d', ...darkStates,
         job: { coordinator: '#f2b35b', builder: '#e8743b', reviewer: '#7cb2df', security: '#cfa6de', person: '#a6d8a2' },
+        codeKeyword: '#f2a679', codeString: '#2ba67b', codeNumber: '#c98500', codeName: '#5195e8', codeComment: '#b8b1a9', diffAdded: '#324a43', diffRemoved: '#52383a',
         series: SERIES_DARK,
     },
     midnight: {
@@ -124,6 +125,7 @@ const paper: ThemeDefinition = {
         rule: '#d4dbe3', threadRule: '#dce2e9', activeSurface: '#fcf0e8', splitter: '#77808b', waiting: '#8a6d00',
         chip: '#fbe6d8', paneFocus: '#e4ebf2', grip: '#9aa3ad', ...lightStates,
         job: lightJob('#b3470f'),
+        codeKeyword: '#a8410c', codeString: '#127753', codeNumber: '#8e6100', codeName: '#256abc', codeComment: '#56606b', diffAdded: '#e2ece3', diffRemoved: '#f6e3e1',
         series: SERIES_LIGHT,
     },
     midnight: {
@@ -147,6 +149,7 @@ const linen: ThemeDefinition = {
         rule: '#e0d6c4', threadRule: '#e6ddcc', activeSurface: '#eef0f5', splitter: '#7a7466', waiting: '#8a6d00',
         chip: '#dfe5f3', paneFocus: '#f3ede1', grip: '#a19f9c', ...lightStates,
         job: lightJob('#2b4f9e'),
+        codeKeyword: '#2b4f9e', codeString: '#127753', codeNumber: '#8e6100', codeName: '#256abc', codeComment: '#575c6b', diffAdded: '#e2ebdd', diffRemoved: '#f6e1db',
         series: SERIES_LIGHT,
     },
     midnight: {
@@ -174,6 +177,7 @@ const slate: ThemeDefinition = {
         rule: '#212832', threadRule: '#1e242d', activeSurface: '#1d242e', splitter: '#69717d', waiting: '#f2cf4a',
         chip: '#26313c', paneFocus: '#1b212b', grip: '#4a5362', ...darkStates,
         job: darkJob('#7aa2c7'),
+        codeKeyword: '#b7d0e6', codeString: '#199e70', codeNumber: '#c98500', codeName: '#3d89e6', codeComment: '#8b97a6', diffAdded: '#203234', diffRemoved: '#3a2b31',
         series: SERIES_DARK,
     },
     midnight: {
@@ -197,6 +201,7 @@ const dusk: ThemeDefinition = {
         rule: '#221e35', threadRule: '#1f1b30', activeSurface: '#221c34', splitter: '#716c87', waiting: '#f2cf4a',
         chip: '#302748', paneFocus: '#1d1a2f', grip: '#524b6c', ...darkStates,
         job: darkJob('#b18cff'),
+        codeKeyword: '#d2b8ff', codeString: '#199e70', codeNumber: '#c98500', codeName: '#3987e5', codeComment: '#9c93bd', diffAdded: '#24333b', diffRemoved: '#462836',
         series: SERIES_DARK,
     },
     midnight: {
@@ -220,6 +225,7 @@ const tide: ThemeDefinition = {
         rule: '#13292d', threadRule: '#112428', activeSurface: '#0e282a', splitter: '#5d767b', waiting: '#f2cf4a',
         chip: '#123938', paneFocus: '#102226', grip: '#3a595e', ...darkStates,
         job: darkJob('#2fd6c3'),
+        codeKeyword: '#7ff0e2', codeString: '#199e70', codeNumber: '#c98500', codeName: '#3987e5', codeComment: '#7fa9ab', diffAdded: '#1b3f37', diffRemoved: '#3c2e30',
         series: SERIES_DARK,
     },
     midnight: {
@@ -243,6 +249,7 @@ const bbs: ThemeDefinition = {
         rule: '#272010', threadRule: '#211b0f', activeSurface: '#241c0b', splitter: '#72664e', waiting: '#f2cf4a',
         chip: '#3a2a0a', paneFocus: '#1a170f', grip: '#584b2e', ...darkStates,
         job: darkJob('#ffb000'),
+        codeKeyword: '#ffc44d', codeString: '#199e70', codeNumber: '#c98500', codeName: '#3987e5', codeComment: '#a08040', diffAdded: '#1c1f15', diffRemoved: '#261a13',
         series: SERIES_DARK,
     },
     midnight: {
@@ -266,6 +273,7 @@ const phosphor: ThemeDefinition = {
         rule: '#152617', threadRule: '#122014', activeSurface: '#0f1f13', splitter: '#556e59', waiting: '#f2cf4a',
         chip: '#14301c', paneFocus: '#111811', grip: '#37553c', ...darkStates,
         job: darkJob('#3dcc6e'),
+        codeKeyword: '#7dff9a', codeString: '#199e70', codeNumber: '#c98500', codeName: '#3987e5', codeComment: '#6a9a62', diffAdded: '#172c1f', diffRemoved: '#34241d',
         series: SERIES_DARK,
     },
     midnight: {
@@ -289,6 +297,7 @@ const october: ThemeDefinition = {
         rule: '#33181d', threadRule: '#2c151a', activeSurface: '#2a1115', splitter: '#835f65', waiting: '#f2cf4a',
         chip: '#3c1519', paneFocus: '#241317', grip: '#6c4148', ...darkStates,
         job: darkJob('#e23b3b'),
+        codeKeyword: '#ff8a7a', codeString: '#199e70', codeNumber: '#c98500', codeName: '#3987e5', codeComment: '#a08078', diffAdded: '#251e1e', diffRemoved: '#32191c',
         series: SERIES_DARK,
     },
     midnight: {
