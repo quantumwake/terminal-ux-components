@@ -42,6 +42,12 @@ export const MANIFEST: Record<string, ExampleMeta> = {
         group: 'Forms and data',
         layout: 'full',
     },
+    'studio-parts': {
+        title: 'Studio parts',
+        description: 'ToastProvider, SchemaForm from a JSON Schema, CodeEditor (CEL, with a problem), TextDiff of two versions, FileTree and OrganizationSwitcher with a find field.',
+        group: 'Forms and data',
+        layout: 'full',
+    },
     'transfer-list': {
         title: 'Transfer list',
         description: 'TerminalTransferList over a paged, filtered source of 240 rows: selection that survives paging, add page, and an async "add all matching".',

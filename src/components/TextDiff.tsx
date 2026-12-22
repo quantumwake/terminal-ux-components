@@ -205,14 +205,10 @@ export const TextDiff: React.FC<TextDiffProps> = ({ before, after, view = 'unifi
                         ) : (
                             <tr>
                                 <th scope="col" style={{ ...headCell, textAlign: 'right' }}>
-                                    <abbr title={`Line in ${beforeLabel}`} style={{ textDecoration: 'none' }}>
-                                        {short(beforeLabel)}
-                                    </abbr>
+                                    {beforeLabel}
                                 </th>
                                 <th scope="col" style={{ ...headCell, textAlign: 'right' }}>
-                                    <abbr title={`Line in ${afterLabel}`} style={{ textDecoration: 'none' }}>
-                                        {short(afterLabel)}
-                                    </abbr>
+                                    {afterLabel}
                                 </th>
                                 <th scope="col" style={headCell}>
                                     <span style={visuallyHidden}>Change</span>
@@ -236,10 +232,6 @@ function count(text: string): number {
     let n = 1;
     for (let i = 0; i < text.length - 1; i++) if (text.charCodeAt(i) === 10) n++;
     return n;
-}
-
-function short(label: string): string {
-    return label.length > 8 ? label.slice(0, 7) + '…' : label;
 }
 
 const Sign: React.FC<{ line: DiffLine | null; style: React.CSSProperties }> = ({ line, style }) => {

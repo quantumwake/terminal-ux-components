@@ -169,6 +169,22 @@ this rule and written out:
   `ink` = base; `accentLine` = 40% base→accent
 - `splitter` = border-subtle, lightened until 3:1 on `selected`
 
+**Code and diff colours** (0.24.0, every theme). Each code colour starts
+from a seed and is moved toward white (dark themes) or black (light
+themes) in 2% steps until it is at least 4.5:1 on `ground`, `panel` and
+`card`:
+
+- `codeKeyword` from `link`; `codeString` from `series[2]` (aqua);
+  `codeNumber` from `series[3]` (yellow); `codeName` (functions,
+  properties) from `series[0]` (blue); `codeComment` = `textFaint`
+- `diffAdded` = `card` mixed with `success`, `diffRemoved` = `card` mixed
+  with `danger`: the largest share up to 20% (14% in light themes) at which
+  `text` is at least 7:1, `textFaint` 4.5:1, and the state colour (the +
+  and − marks) 3:1 on the result
+
+They are optional in `StudioPalette`, so a palette written before 0.24.0
+still compiles; such a palette draws Oxide's values for them.
+
 `src/theme/themes.test.ts` holds every theme to the floors below, so a
 new or edited theme that misses one fails the build.
 
@@ -217,7 +233,8 @@ set draws Oxide exactly as before. The core tokens, per theme:
 | info | `--studio-info` | `#7cb2df` | `#6ea8d9` | `#2563a8` | `#2563a8` | `#7cb2df` | `#7cb2df` | `#7cb2df` | `#7cb2df` | `#7cb2df` | `#7cb2df` |
 | scheme | `color-scheme` | dark | dark | light | light | dark | dark | dark | dark | dark | dark |
 
-The full set (also `segment`, `textBody`, `textDim`, `accentLine`,
+The full set (also `codeKeyword`, `codeString`, `codeNumber`, `codeName`,
+`codeComment`, `diffAdded`, `diffRemoved`, `segment`, `textBody`, `textDim`, `accentLine`,
 `personInk`, `notice`, `inspector`, `terminal`, `dashed`, `track`,
 `waitingSurface`, `rowSelected`, `rule`, `threadRule`, `activeSurface`,
 `splitter`, `waiting`, `chip`, `paneFocus`, `grip`, `job.*`, `series[0..7]`)
@@ -365,7 +382,7 @@ float over other content:
 | 3 | `0 16px 40px rgba(0,0,0,.45)` + hairline | The active window, the side-menu drawer, dialogs |
 
 z-order: content 0, windows 10+ (one step per window, raised on touch),
-top bar 20, drawer scrim 25, drawer 30, menus 40, dialogs 50.
+top bar 20, drawer scrim 25, drawer 30, menus 40, dialogs 50, toasts 60.
 
 ## Iconography
 
@@ -481,6 +498,93 @@ phone when it is that narrow.
 | `ListGroup` | `row` (ListRow props), `count`, `open`, `onToggle`, `noun` (the word after the count), `toggleLabel` (the count button's accessible name), `label` (the group list's accessible name), `gap` (8), `children` (the group's rows). `GroupToggle`: `count`, `open`, `onToggle`, `noun`, `ariaLabel`, `controls` |
 | `EmptyState` | `title`, `description`, `icon`, `action`, `plain` (no outline), `padding` |
 | `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look. `renderDetails` and `expandedKeys` make rows open in place (see below); `rowId` names each `<tr>` for a deep link |
+| `OrganizationSwitcher` | `current`, `organizations` (names or `{ id, label, hint }`), `onChoose(id)`, `action { label, onClick }`, `pending`, `filterAt`, `size` ('default'\|'large'), `narrow`, `label` ('Organization') |
+| `ToastProvider` | `max` (4), `duration` (5000 ms), `placement` ('bottom-end'\|'bottom-start'\|'top-end'\|'top-start'), `label` ('Notifications'), `hotkey` ('F8'; null for none), `zIndex` (60). `useToast()` → `{ show({ id, tone, title, description, action, duration, toneLabel }), dismiss(id), clear(), toasts }` |
+| `SchemaForm` | `schema`, `value`, `onChange(value)`, `onSubmit(value)`, `errors` ([{ path, message \| error }]), `errorBase`, `fields` (by JSON Pointer, `*` for a list index: `{ label, description, placeholder, widget: input\|textarea\|password\|hidden, render }`), `readOnly`, `id`, `label`, `submitLabel`, `showErrors`, `onSchemaError` |
+| `CodeEditor` (`/code-editor`) | `value`, `onChange(text)`, `language` ('cel'\|'lua'\|'json'\|'text'), `label`, `readOnly`, `problems` ([{ message, severity, from, to, line, column, endLine, endColumn, path, source }]), `showProblems` (true), `lineNumbers` (true), `wrap`, `height`, `minHeight` ('120px'), `maxHeight` ('480px'), `placeholder`, `tabSize` (2; 4 for Lua), `autoFocus`, `onBlur`, `describedBy`, `extensions` |
+| `TextDiff` | `before`, `after`, `view` ('unified'\|'split'), `onViewChange` (draws the switch), `beforeLabel`, `afterLabel`, `context` (3), `wrap` (true), `maxLines` (20000), `label` ('Changes') |
+| `FileTree` | `items` ([{ id, parent, label, folder, icon, meta, disabled }]), `label`, `selected`, `onSelect(id, item)`, `onActivate(id, item)`, `expanded` / `defaultExpanded` / `onExpandedChange`, `selectionFollowsFocus`, `compare`, `emptyText`, `dense` |
+
+Changes in 0.24.0: the parts the Alethic studio needs beside the shell
+(RFC-0008 §3.4, W1). All are new; nothing that was here draws differently.
+
+- New `ToastProvider` and `useToast()`: a toast queue for something that
+  has happened ("Saved", "The run failed"). A toast never asks a question;
+  a decision is a dialog. Each toast is a dot and a word for its tone (Note,
+  Done, Warning, Error; none for neutral), a title, and an optional
+  description and one action. Info, success and neutral toasts are read
+  from a polite live region (`role=status`), warning and danger from an
+  assertive one (`role=alert`); both regions are on the page before the
+  first toast. A toast closes after its duration; the time stops while the
+  pointer is over the stack or focus is in it (WCAG 2.2.1). A danger toast
+  and a toast with an action stay until closed. A toast with the id of one
+  on screen replaces it. F8 moves focus to the newest toast; Escape closes
+  it. Toasts sit over dialogs (z 60). `useToast()` throws outside the
+  provider, and `show` throws for an unknown tone.
+- New `SchemaForm`, with `compileSchema`, `validateSchemaValue`,
+  `schemaInitialValue`, `toPointer` and `SchemaError`: a form from a JSON
+  Schema. The subset is the one the Alethic API uses (`api.yaml` and the
+  configuration schema of each processor kind): objects with `properties`
+  and `required`; strings with `enum`, `const`, `pattern`, `minLength`,
+  `maxLength` and `format`; integers and numbers with `minimum` and
+  `maximum`; booleans; lists with `items`, `minItems` and `maxItems`;
+  local `$ref`; `allOf` (merged, the keywords beside it win); `oneOf` of
+  objects told apart by one required property with one value (found
+  without the OpenAPI `discriminator`, which the engine drops). Anything
+  else (`anyOf`, `not`, `if`, a remote `$ref`, a `$ref` cycle, a type list,
+  a map) is refused: the form says why and draws no field. Each field has
+  its label (the title, else the name in words), its description and its
+  problem tied by `aria-describedby`; a problem sets `aria-invalid`. A
+  problem shows after the field loses focus or after a submit; a problem
+  from the server shows at once, at its JSON Pointer (the API path form
+  `processors[2].settings.model` is read too, with `errorBase` taken off).
+  A problem at a path that is not a field goes in a list at the top. An
+  optional field left empty is taken out of the value, so the server
+  applies its default; the default shows as the placeholder and in the
+  help. Put the form in a dialog; its accept button takes `form={id}`.
+- New `CodeEditor`, from the entry
+  `@quantumwake/terminal-ux-components/code-editor`: CodeMirror 6, bundled
+  (no CDN), in the theme's colours. Languages: CEL (a small tokenizer
+  here: keywords, literals, numbers, strings, comments, operators, a name
+  before `(` as a function), Lua, JSON and plain text; an unknown language
+  throws a `RangeError` (`isCodeLanguage` checks data first). Problems are
+  placed by offsets, by line and column (1-based), or in JSON by a JSON
+  Pointer (`jsonPointerRange`; a missing place goes to its nearest
+  parent). They are underlined in the text, shown on hover, and listed
+  under the editor as a dot, a word, `line:column` and the message; each
+  item is a button that selects the problem in the text. The editor is
+  `aria-invalid` while it has an error and names the list in
+  `aria-describedby`. Tab is not taken (no keyboard trap); Mod-] and Mod-[
+  indent. The CodeMirror packages are dependencies with the lower bounds
+  of `terminal-ux-dashboard-components`' lock file, so an app with both
+  has one copy.
+- New `TextDiff`, with `diffLines`: two versions of a text, unified or side
+  by side. Each changed line is a sign and a word for screen readers
+  (Added, Removed) on `diffAdded` or `diffRemoved`. Runs of unchanged lines
+  longer than twice `context` fold to a button. The texts are text nodes,
+  never HTML. Past 2000 changed lines the middle is shown as one block out
+  and one block in, and the summary says so; texts over `maxLines` are not
+  compared, and the component says so.
+- New `FileTree`, with `pathsToTreeItems`: files and folders as the
+  WAI-ARIA tree pattern on `groupTree` and `flattenTree`. Each row is a
+  `treeitem` with `aria-level`, `aria-setsize`, `aria-posinset`, and
+  `aria-expanded` on a folder; one row is the tab stop. Keys: Up, Down,
+  Right (open, then go in), Left (close, then go up), Home, End, Enter
+  (open a file: `onActivate`; a folder: open or close), Space (select),
+  `*` (open every folder beside), and a letter (the next item that starts
+  with it). Folders first, then by label with numbers in order. A selected
+  item inside closed folders opens them.
+- New `OrganizationSwitcher`: the chip and menu that `TopMenu` draws, as
+  its own part, so a page can place it alone. `pending` makes the chip say
+  "Switching…" with `aria-busy`, and it does not open, so a second switch
+  cannot start. `filterAt` puts a find field at the top of the menu from
+  that many organizations; every word must match the label or the hint;
+  Down goes from the field into the list. `TopMenu` passes them as
+  `organizationPending` and `organizationFilterAt`. Without them the chip
+  and menu are as before.
+- New tokens `codeKeyword`, `codeString`, `codeNumber`, `codeName`,
+  `codeComment`, `diffAdded`, `diffRemoved` in every theme (see "Deriving"
+  above); `themes.test.ts` holds them to their floors.
 
 Changes in 0.23.0: a quiet danger button, and a confirmation that says the
 action.
@@ -697,6 +801,9 @@ Panel stays the board card and ContentPanel is the page region.
 | A ninth series → "Other" | Generate a new hue |
 | `try { localStorage… } catch {}` | Assume storage exists |
 | Stack settings one per row: `TerminalToggle` with `label` and `description`, switches in one column | Wrap toggles side by side, or put their help in a span with its own indent |
+| A toast for what happened ("Saved"); a dialog for a decision | A toast with "Are you sure?", or an error toast that closes by itself |
+| `SchemaForm` refuses a schema it cannot show | Drop a rule the form does not know and draw the rest |
+| Code in `CodeEditor`, a version change in `TextDiff` | A `<textarea>` for code, or a diff built from HTML strings |
 
 ## Seeing it
 

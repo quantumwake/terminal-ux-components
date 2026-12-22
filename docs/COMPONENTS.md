@@ -13,6 +13,9 @@ types in `dist/index.d.ts` are the full API.
 - [`TerminalMeter`](#terminalmeter)
 - [`useFullscreen`](#usefullscreen)
 - [`TerminalDialog` and `TerminalDialogConfirmation`](#terminaldialog-and-terminaldialogconfirmation)
+- [`SchemaForm`](#schemaform)
+- [`CodeEditor`](#codeeditor)
+- [`ToastProvider`, `TextDiff`, `FileTree`, `OrganizationSwitcher`](#toastprovider-textdiff-filetree-organizationswitcher)
 
 ## `TerminalTable`
 
@@ -343,3 +346,105 @@ backdrop close, portal).
   changes it). `acceptVariant="danger"` is for a removal. With no
   `acceptLabel` the buttons say **Discard** and **Confirm**, as before
   0.23.0.
+
+## `SchemaForm`
+
+A form from a JSON Schema, for a value the page owns. Put it in a dialog
+(mutations happen in dialogs) and point the dialog's accept button at it.
+
+```tsx
+const [value, setValue] = useState(() => schemaInitialValue(compileSchema(kind.configuration_schema)));
+
+<TerminalDialog isOpen={open} onClose={close} title="Processor settings">
+  <SchemaForm
+    id="settings"
+    label="Processor settings"
+    schema={kind.configuration_schema}   // from GET /processor-kinds
+    value={value}
+    onChange={setValue}
+    onSubmit={save}                       // only when the value has no problem
+    errors={problem?.details}             // the API's ErrorDetail list: { path, error }
+    errorBase="processors[2]"             // taken off the front of each path
+    fields={{
+      '/settings/secret_id': { label: 'Provider key', render: (p) => <SecretPicker {...p} /> },
+      '/settings/code/source': { widget: 'textarea' },
+    }}
+  />
+  <button type="submit" form="settings">Save</button>
+</TerminalDialog>
+```
+
+- **The subset**: see the style guide, "Changes in 0.24.0". `compileSchema`
+  throws a `SchemaError` (with `at`, the place in the schema) for anything
+  else; `SchemaForm` shows the reason instead of fields and calls
+  `onSchemaError`.
+- **Paths** are JSON Pointers (`/settings/key/0`). `toPointer` reads the API
+  form (`settings.key[0]`). A `fields` key may use `*` as a list index.
+- **When problems show**: the schema's after the field loses focus or after
+  a submit (`showErrors` shows them at once); the server's (`errors`) at
+  once. A problem whose path is not a field on screen goes into the list at
+  the top. Text in a number field that is not a number yet stays on screen
+  with its problem, and the value does not change until it is a number.
+- **Empty optional fields** leave the value, so the server applies its
+  default. A list item that is emptied stays as `''` (it keeps its place).
+- **A custom field** (`render`) gets `{ id, path, node, value, onChange,
+  onBlur, label, required, readOnly, describedBy, invalid }`. Give `id` to
+  the control and `aria-describedby={describedBy}`; the form draws the
+  label, the description and the problem.
+
+## `CodeEditor`
+
+```tsx
+import { CodeEditor, isCodeLanguage } from '@quantumwake/terminal-ux-components/code-editor';
+
+<CodeEditor
+  language="cel"                 // 'cel' | 'lua' | 'json' | 'text'
+  label="Condition"              // the accessible name
+  value={source}
+  onChange={setSource}
+  problems={[{ message: 'No column "label".', line: 1, column: 25 }]}
+/>
+```
+
+- A separate entry, so the main bundle has no CodeMirror. `@codemirror/*`
+  and `@lezer/highlight` are dependencies (npm installs them).
+- `problems` items: `{ message, severity ('error' | 'warning' | 'info'),
+  source }` and one place: `from`/`to` (offsets), or `line`/`column`
+  (1-based, with optional `endLine`/`endColumn`; a column alone covers the
+  word there, a line alone the whole line), or `path` (a JSON Pointer, JSON
+  only). Places outside the text are clamped. `placeProblem(text,
+  problem, json)` gives the offsets and the `line:column` the list shows.
+- The page owns the text: an edit calls `onChange`; a new `value` from the
+  page replaces the text and does not call `onChange`.
+- `readOnly` makes the content not editable and `aria-readonly`.
+  `extensions` adds CodeMirror extensions (completion for the columns of a
+  state). Tab moves focus on; Mod-] and Mod-[ indent; Mod-F finds.
+- `language` must be one of `CODE_LANGUAGES`; another throws a
+  `RangeError` while rendering. Check data with `isCodeLanguage` first.
+
+## `ToastProvider`, `TextDiff`, `FileTree`, `OrganizationSwitcher`
+
+```tsx
+<ToastProvider>
+  <App />          {/* const toast = useToast(); toast.show({ tone: 'success', title: 'Saved' }) */}
+</ToastProvider>
+
+<TextDiff before={v3.text} after={v4.text} beforeLabel="Version 3" afterLabel="Version 4" view={view} onViewChange={setView} />
+
+<FileTree label="Scripts" items={pathsToTreeItems(paths)} selected={path} onSelect={setPath} onActivate={open} />
+
+<OrganizationSwitcher current={org.id} organizations={orgs} onChoose={switchTo} pending={switching} filterAt={8} />
+```
+
+- Toasts: `duration` per toast (ms, or `null` to stay); a danger toast and a
+  toast with an `action` stay by default. Same `id`, same toast (a
+  "Saving…" that becomes "Saved").
+- `TextDiff` compares lines; `diffLines(before, after, { maxEdits })` is the
+  same comparison as data (`{ lines, added, removed, exact }`).
+- `FileTree` items name their parent (`parent`); an item whose parent is not
+  in the list is drawn at the top. Folder ids from `pathsToTreeItems` end
+  with the separator (`checks/`).
+- `OrganizationSwitcher` reports the id only; the page does the switch (for
+  Alethic, `PATCH /session`, then drop every cache) and sets `pending`
+  while it runs.
+
