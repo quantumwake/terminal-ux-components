@@ -1,0 +1,1672 @@
+{
+ "source": "alethic api.yaml (origin/main), converted as internal/httpapi/document.go kindsOf does",
+ "items": [
+  {
+   "kind": "expression",
+   "configuration_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "settings"
+    ],
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "default": true
+     },
+     "input": {
+      "$ref": "#/$defs/ProcessorInput"
+     },
+     "output": {
+      "$ref": "#/$defs/ProcessorOutput"
+     },
+     "limits": {
+      "$ref": "#/$defs/ProcessorLimits"
+     },
+     "settings": {
+      "$ref": "#/$defs/ExpressionSettings"
+     }
+    },
+    "$defs": {
+     "ProcessorInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the rows of a state become jobs.",
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "each_row",
+         "batch"
+        ],
+        "default": "each_row",
+        "description": "A join and a file source permit only `each_row`."
+       },
+       "batch_max_rows": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4096,
+        "default": 1,
+        "description": "The largest number of rows in one job. With `each_row`, only 1 is permitted."
+       }
+      }
+     },
+     "ProcessorOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How a result becomes rows.",
+      "properties": {
+       "expand": {
+        "description": "The column whose array gives one row for each item. Each other array stays JSON.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/ColumnName"
+         }
+        ]
+       },
+       "objects": {
+        "type": "string",
+        "enum": [
+         "columns",
+         "json"
+        ],
+        "default": "columns",
+        "description": "With `columns`, each field of an object becomes a column. With `json`, the object stays one value."
+       },
+       "carry": {
+        "$ref": "#/$defs/Carry"
+       },
+       "rename": {
+        "type": "array",
+        "maxItems": 1000,
+        "description": "The columns that get another name. Each `from` and each `to` occurs one time.\nIt is for the columns of the result. It does not change a carried column.\nFor the kind `expression`, `to` cannot be the name of another column of `settings.columns`, unless that column\nalso gets another name. Thus two columns can change their names with each other.\n",
+        "items": {
+         "$ref": "#/$defs/RenamedColumn"
+        }
+       },
+       "computed": {
+        "type": "array",
+        "maxItems": 1000,
+        "items": {
+         "$ref": "#/$defs/ComputedColumn"
+        }
+       }
+      }
+     },
+     "ColumnName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The name of a column in its final form: Unicode NFC, lower case, and only letters, digits and `_`.\nIt does not start or end with `_`, and it has at most 200 characters.\nThe engine refuses another form with `column_name_invalid`.\nIt does not change the name, because other parts of the graph use it.\n"
+     },
+     "Carry": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The columns of the input row that go to the result. Without `carry`, no column goes.\nFor the kind `expression`, the default is `all`. It is not permitted for a join and a file source.\nWith the input mode `batch`, only the kind `expression` can have it.\n\nA column of the result replaces a carried column with the same name. A save refuses another carried column with\n`column_type_conflict` when an input state and an output state declare types for it that have no value in common,\nfor example `text` and `integer`. A route with a check does not count.\n",
+      "required": [
+       "mode"
+      ],
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "all",
+         "only",
+         "except"
+        ]
+       },
+       "columns": {
+        "type": "array",
+        "maxItems": 1000,
+        "description": "The columns for `only` and `except`, which need one or more. With `all`, it is not permitted.",
+        "items": {
+         "$ref": "#/$defs/ColumnName"
+        }
+       }
+      }
+     },
+     "RenamedColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "from",
+       "to"
+      ],
+      "properties": {
+       "from": {
+        "$ref": "#/$defs/ColumnName"
+       },
+       "to": {
+        "$ref": "#/$defs/ColumnName"
+       }
+      }
+     },
+     "ComputedColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name",
+       "expression"
+      ],
+      "properties": {
+       "name": {
+        "$ref": "#/$defs/ColumnName"
+       },
+       "expression": {
+        "$ref": "#/$defs/Expression"
+       }
+      }
+     },
+     "Expression": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A CEL expression. It sees only `row`, `attempt`, `now` and `seed`."
+     },
+     "ProcessorLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "delay_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 86400000,
+        "default": 0,
+        "description": "The time to wait before each job, in milliseconds."
+       },
+       "concurrency": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000,
+        "description": "The largest number of jobs with the same concurrency key that run at one time.\nWithout it, the processor sets no limit.\n"
+       },
+       "concurrency_key": {
+        "$ref": "#/$defs/ConcurrencyKey"
+       },
+       "max_attempts": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 3,
+        "description": "The largest number of attempts for one job."
+       }
+      }
+     },
+     "ConcurrencyKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What gives the key of a job for `concurrency`. Without it, all jobs of the processor have one key.",
+      "properties": {
+       "by": {
+        "type": "string",
+        "enum": [
+         "processor",
+         "project",
+         "user",
+         "route",
+         "expression"
+        ],
+        "default": "processor"
+       },
+       "expression": {
+        "description": "It gives the key as a text. It is necessary for `expression`, and not permitted for another value of `by`.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/Expression"
+         }
+        ]
+       }
+      }
+     },
+     "ExpressionSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The engine keeps the input rows for which `filter` is true, and adds `columns` to each of them.\n`carry` can select the columns of the input row that stay. Without it, all stay.\n`filter` or `columns` is necessary, with one column or more.\n",
+      "properties": {
+       "filter": {
+        "$ref": "#/$defs/Expression"
+       },
+       "columns": {
+        "type": "array",
+        "maxItems": 1000,
+        "items": {
+         "$ref": "#/$defs/ComputedColumn"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "kind": "file_source",
+   "configuration_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "settings"
+    ],
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "default": true
+     },
+     "input": {
+      "$ref": "#/$defs/ProcessorInput"
+     },
+     "output": {
+      "$ref": "#/$defs/ProcessorOutput"
+     },
+     "limits": {
+      "$ref": "#/$defs/ProcessorLimits"
+     },
+     "settings": {
+      "$ref": "#/$defs/FileSourceSettings"
+     }
+    },
+    "$defs": {
+     "ProcessorInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the rows of a state become jobs.",
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "each_row",
+         "batch"
+        ],
+        "default": "each_row",
+        "description": "A join and a file source permit only `each_row`."
+       },
+       "batch_max_rows": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4096,
+        "default": 1,
+        "description": "The largest number of rows in one job. With `each_row`, only 1 is permitted."
+       }
+      }
+     },
+     "ProcessorOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How a result becomes rows.",
+      "properties": {
+       "expand": {
+        "description": "The column whose array gives one row for each item. Each other array stays JSON.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/ColumnName"
+         }
+        ]
+       },
+       "objects": {
+        "type": "string",
+        "enum": [
+         "columns",
+         "json"
+        ],
+        "default": "columns",
+        "description": "With `columns`, each field of an object becomes a column. With `json`, the object stays one value."
+       },
+       "carry": {
+        "$ref": "#/$defs/Carry"
+       },
+       "rename": {
+        "type": "array",
+        "maxItems": 1000,
+        "description": "The columns that get another name. Each `from` and each `to` occurs one time.\nIt is for the columns of the result. It does not change a carried column.\nFor the kind `expression`, `to` cannot be the name of another column of `settings.columns`, unless that column\nalso gets another name. Thus two columns can change their names with each other.\n",
+        "items": {
+         "$ref": "#/$defs/RenamedColumn"
+        }
+       },
+       "computed": {
+        "type": "array",
+        "maxItems": 1000,
+        "items": {
+         "$ref": "#/$defs/ComputedColumn"
+        }
+       }
+      }
+     },
+     "ColumnName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The name of a column in its final form: Unicode NFC, lower case, and only letters, digits and `_`.\nIt does not start or end with `_`, and it has at most 200 characters.\nThe engine refuses another form with `column_name_invalid`.\nIt does not change the name, because other parts of the graph use it.\n"
+     },
+     "Carry": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The columns of the input row that go to the result. Without `carry`, no column goes.\nFor the kind `expression`, the default is `all`. It is not permitted for a join and a file source.\nWith the input mode `batch`, only the kind `expression` can have it.\n\nA column of the result replaces a carried column with the same name. A save refuses another carried column with\n`column_type_conflict` when an input state and an output state declare types for it that have no value in common,\nfor example `text` and `integer`. A route with a check does not count.\n",
+      "required": [
+       "mode"
+      ],
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "all",
+         "only",
+         "except"
+        ]
+       },
+       "columns": {
+        "type": "array",
+        "maxItems": 1000,
+        "description": "The columns for `only` and `except`, which need one or more. With `all`, it is not permitted.",
+        "items": {
+         "$ref": "#/$defs/ColumnName"
+        }
+       }
+      }
+     },
+     "RenamedColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "from",
+       "to"
+      ],
+      "properties": {
+       "from": {
+        "$ref": "#/$defs/ColumnName"
+       },
+       "to": {
+        "$ref": "#/$defs/ColumnName"
+       }
+      }
+     },
+     "ComputedColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name",
+       "expression"
+      ],
+      "properties": {
+       "name": {
+        "$ref": "#/$defs/ColumnName"
+       },
+       "expression": {
+        "$ref": "#/$defs/Expression"
+       }
+      }
+     },
+     "Expression": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A CEL expression. It sees only `row`, `attempt`, `now` and `seed`."
+     },
+     "ProcessorLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "delay_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 86400000,
+        "default": 0,
+        "description": "The time to wait before each job, in milliseconds."
+       },
+       "concurrency": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000,
+        "description": "The largest number of jobs with the same concurrency key that run at one time.\nWithout it, the processor sets no limit.\n"
+       },
+       "concurrency_key": {
+        "$ref": "#/$defs/ConcurrencyKey"
+       },
+       "max_attempts": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 3,
+        "description": "The largest number of attempts for one job."
+       }
+      }
+     },
+     "ConcurrencyKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What gives the key of a job for `concurrency`. Without it, all jobs of the processor have one key.",
+      "properties": {
+       "by": {
+        "type": "string",
+        "enum": [
+         "processor",
+         "project",
+         "user",
+         "route",
+         "expression"
+        ],
+        "default": "processor"
+       },
+       "expression": {
+        "description": "It gives the key as a text. It is necessary for `expression`, and not permitted for another value of `by`.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/Expression"
+         }
+        ]
+       }
+      }
+     },
+     "FileSourceSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "read_as"
+      ],
+      "properties": {
+       "secret_id": {
+        "description": "The secret with the key and the address of the file store.\nA draft can be without it. The start of a run refuses a processor with no secret.\n",
+        "allOf": [
+         {
+          "$ref": "#/$defs/Id"
+         }
+        ]
+       },
+       "prefix": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024,
+        "description": "The start of the file names to read."
+       },
+       "pattern": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024,
+        "description": "A pattern for the file names, for example `*.csv`."
+       },
+       "read_as": {
+        "type": "string",
+        "enum": [
+         "rows",
+         "text"
+        ],
+        "description": "With `rows`, each line of a table is a row. With `text`, each part of a document is a row."
+       },
+       "compression": {
+        "type": "string",
+        "enum": [
+         "auto",
+         "none",
+         "gzip"
+        ],
+        "default": "auto"
+       },
+       "table": {
+        "$ref": "#/$defs/FileTableSettings"
+       },
+       "chunk": {
+        "$ref": "#/$defs/FileChunkSettings"
+       }
+      }
+     },
+     "Id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "A UUID version 7 in lower case. It has no meaning."
+     },
+     "FileTableSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Only for `rows`.",
+      "properties": {
+       "delimiter": {
+        "type": "string",
+        "pattern": "^[^\"\\r\\n]$",
+        "default": ",",
+        "description": "One character. It is not a quotation mark and not the end of a line."
+       },
+       "has_header": {
+        "type": "boolean",
+        "default": true
+       },
+       "sheet_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "The sheet of a spreadsheet. The default is the first."
+       }
+      }
+     },
+     "FileChunkSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Only for `text`.",
+      "properties": {
+       "by": {
+        "type": "string",
+        "enum": [
+         "page",
+         "size"
+        ],
+        "default": "page"
+       },
+       "max_characters": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000,
+        "default": 4000
+       },
+       "overlap_characters": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000,
+        "default": 200,
+        "description": "With `size`, it must be smaller than `max_characters`."
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "kind": "join",
+   "configuration_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "settings"
+    ],
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "default": true
+     },
+     "input": {
+      "$ref": "#/$defs/ProcessorInput"
+     },
+     "output": {
+      "$ref": "#/$defs/ProcessorOutput"
+     },
+     "limits": {
+      "$ref": "#/$defs/ProcessorLimits"
+     },
+     "settings": {
+      "$ref": "#/$defs/JoinSettings"
+     }
+    },
+    "$defs": {
+     "ProcessorInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the rows of a state become jobs.",
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "each_row",
+         "batch"
+        ],
+        "default": "each_row",
+        "description": "A join and a file source permit only `each_row`."
+       },
+       "batch_max_rows": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4096,
+        "default": 1,
+        "description": "The largest number of rows in one job. With `each_row`, only 1 is permitted."
+       }
+      }
+     },
+     "ProcessorOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How a result becomes rows.",
+      "properties": {
+       "expand": {
+        "description": "The column whose array gives one row for each item. Each other array stays JSON.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/ColumnName"
+         }
+        ]
+       },
+       "objects": {
+        "type": "string",
+        "enum": [
+         "columns",
+         "json"
+        ],
+        "default": "columns",
+        "description": "With `columns`, each field of an object becomes a column. With `json`, the object stays one value."
+       },
+       "carry": {
+        "$ref": "#/$defs/Carry"
+       },
+       "rename": {
+        "type": "array",
+        "maxItems": 1000,
+        "description": "The columns that get another name. Each `from` and each `to` occurs one time.\nIt is for the columns of the result. It does not change a carried column.\nFor the kind `expression`, `to` cannot be the name of another column of `settings.columns`, unless that column\nalso gets another name. Thus two columns can change their names with each other.\n",
+        "items": {
+         "$ref": "#/$defs/RenamedColumn"
+        }
+       },
+       "computed": {
+        "type": "array",
+        "maxItems": 1000,
+        "items": {
+         "$ref": "#/$defs/ComputedColumn"
+        }
+       }
+      }
+     },
+     "ColumnName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The name of a column in its final form: Unicode NFC, lower case, and only letters, digits and `_`.\nIt does not start or end with `_`, and it has at most 200 characters.\nThe engine refuses another form with `column_name_invalid`.\nIt does not change the name, because other parts of the graph use it.\n"
+     },
+     "Carry": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The columns of the input row that go to the result. Without `carry`, no column goes.\nFor the kind `expression`, the default is `all`. It is not permitted for a join and a file source.\nWith the input mode `batch`, only the kind `expression` can have it.\n\nA column of the result replaces a carried column with the same name. A save refuses another carried column with\n`column_type_conflict` when an input state and an output state declare types for it that have no value in common,\nfor example `text` and `integer`. A route with a check does not count.\n",
+      "required": [
+       "mode"
+      ],
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "all",
+         "only",
+         "except"
+        ]
+       },
+       "columns": {
+        "type": "array",
+        "maxItems": 1000,
+        "description": "The columns for `only` and `except`, which need one or more. With `all`, it is not permitted.",
+        "items": {
+         "$ref": "#/$defs/ColumnName"
+        }
+       }
+      }
+     },
+     "RenamedColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "from",
+       "to"
+      ],
+      "properties": {
+       "from": {
+        "$ref": "#/$defs/ColumnName"
+       },
+       "to": {
+        "$ref": "#/$defs/ColumnName"
+       }
+      }
+     },
+     "ComputedColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name",
+       "expression"
+      ],
+      "properties": {
+       "name": {
+        "$ref": "#/$defs/ColumnName"
+       },
+       "expression": {
+        "$ref": "#/$defs/Expression"
+       }
+      }
+     },
+     "Expression": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A CEL expression. It sees only `row`, `attempt`, `now` and `seed`."
+     },
+     "ProcessorLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "delay_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 86400000,
+        "default": 0,
+        "description": "The time to wait before each job, in milliseconds."
+       },
+       "concurrency": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000,
+        "description": "The largest number of jobs with the same concurrency key that run at one time.\nWithout it, the processor sets no limit.\n"
+       },
+       "concurrency_key": {
+        "$ref": "#/$defs/ConcurrencyKey"
+       },
+       "max_attempts": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 3,
+        "description": "The largest number of attempts for one job."
+       }
+      }
+     },
+     "ConcurrencyKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What gives the key of a job for `concurrency`. Without it, all jobs of the processor have one key.",
+      "properties": {
+       "by": {
+        "type": "string",
+        "enum": [
+         "processor",
+         "project",
+         "user",
+         "route",
+         "expression"
+        ],
+        "default": "processor"
+       },
+       "expression": {
+        "description": "It gives the key as a text. It is necessary for `expression`, and not permitted for another value of `by`.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/Expression"
+         }
+        ]
+       }
+      }
+     },
+     "JoinSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "key"
+      ],
+      "properties": {
+       "key": {
+        "type": "array",
+        "description": "The columns that must be equal in the two rows of a pair. Both states use the same names and types.\nThe type is not `json`.\n",
+        "minItems": 1,
+        "maxItems": 100,
+        "items": {
+         "$ref": "#/$defs/ColumnName"
+        }
+       },
+       "window": {
+        "$ref": "#/$defs/JoinWindow"
+       },
+       "max_joins_per_row": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "A row leaves the window after this number of pairs. Without it, there is no such limit."
+       }
+      }
+     },
+     "JoinWindow": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How long a row waits for its partner. Without it, a row waits until the end of the run.",
+      "required": [
+       "max_age_ms"
+      ],
+      "properties": {
+       "max_age_ms": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "The largest time between the two rows of a pair, in milliseconds."
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "kind": "llm",
+   "configuration_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "settings"
+    ],
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "default": true
+     },
+     "input": {
+      "$ref": "#/$defs/ProcessorInput"
+     },
+     "output": {
+      "$ref": "#/$defs/ProcessorOutput"
+     },
+     "limits": {
+      "$ref": "#/$defs/ProcessorLimits"
+     },
+     "settings": {
+      "$ref": "#/$defs/LlmSettings"
+     }
+    },
+    "$defs": {
+     "ProcessorInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the rows of a state become jobs.",
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "each_row",
+         "batch"
+        ],
+        "default": "each_row",
+        "description": "A join and a file source permit only `each_row`."
+       },
+       "batch_max_rows": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4096,
+        "default": 1,
+        "description": "The largest number of rows in one job. With `each_row`, only 1 is permitted."
+       }
+      }
+     },
+     "ProcessorOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How a result becomes rows.",
+      "properties": {
+       "expand": {
+        "description": "The column whose array gives one row for each item. Each other array stays JSON.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/ColumnName"
+         }
+        ]
+       },
+       "objects": {
+        "type": "string",
+        "enum": [
+         "columns",
+         "json"
+        ],
+        "default": "columns",
+        "description": "With `columns`, each field of an object becomes a column. With `json`, the object stays one value."
+       },
+       "carry": {
+        "$ref": "#/$defs/Carry"
+       },
+       "rename": {
+        "type": "array",
+        "maxItems": 1000,
+        "description": "The columns that get another name. Each `from` and each `to` occurs one time.\nIt is for the columns of the result. It does not change a carried column.\nFor the kind `expression`, `to` cannot be the name of another column of `settings.columns`, unless that column\nalso gets another name. Thus two columns can change their names with each other.\n",
+        "items": {
+         "$ref": "#/$defs/RenamedColumn"
+        }
+       },
+       "computed": {
+        "type": "array",
+        "maxItems": 1000,
+        "items": {
+         "$ref": "#/$defs/ComputedColumn"
+        }
+       }
+      }
+     },
+     "ColumnName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The name of a column in its final form: Unicode NFC, lower case, and only letters, digits and `_`.\nIt does not start or end with `_`, and it has at most 200 characters.\nThe engine refuses another form with `column_name_invalid`.\nIt does not change the name, because other parts of the graph use it.\n"
+     },
+     "Carry": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The columns of the input row that go to the result. Without `carry`, no column goes.\nFor the kind `expression`, the default is `all`. It is not permitted for a join and a file source.\nWith the input mode `batch`, only the kind `expression` can have it.\n\nA column of the result replaces a carried column with the same name. A save refuses another carried column with\n`column_type_conflict` when an input state and an output state declare types for it that have no value in common,\nfor example `text` and `integer`. A route with a check does not count.\n",
+      "required": [
+       "mode"
+      ],
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "all",
+         "only",
+         "except"
+        ]
+       },
+       "columns": {
+        "type": "array",
+        "maxItems": 1000,
+        "description": "The columns for `only` and `except`, which need one or more. With `all`, it is not permitted.",
+        "items": {
+         "$ref": "#/$defs/ColumnName"
+        }
+       }
+      }
+     },
+     "RenamedColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "from",
+       "to"
+      ],
+      "properties": {
+       "from": {
+        "$ref": "#/$defs/ColumnName"
+       },
+       "to": {
+        "$ref": "#/$defs/ColumnName"
+       }
+      }
+     },
+     "ComputedColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name",
+       "expression"
+      ],
+      "properties": {
+       "name": {
+        "$ref": "#/$defs/ColumnName"
+       },
+       "expression": {
+        "$ref": "#/$defs/Expression"
+       }
+      }
+     },
+     "Expression": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A CEL expression. It sees only `row`, `attempt`, `now` and `seed`."
+     },
+     "ProcessorLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "delay_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 86400000,
+        "default": 0,
+        "description": "The time to wait before each job, in milliseconds."
+       },
+       "concurrency": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000,
+        "description": "The largest number of jobs with the same concurrency key that run at one time.\nWithout it, the processor sets no limit.\n"
+       },
+       "concurrency_key": {
+        "$ref": "#/$defs/ConcurrencyKey"
+       },
+       "max_attempts": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 3,
+        "description": "The largest number of attempts for one job."
+       }
+      }
+     },
+     "ConcurrencyKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What gives the key of a job for `concurrency`. Without it, all jobs of the processor have one key.",
+      "properties": {
+       "by": {
+        "type": "string",
+        "enum": [
+         "processor",
+         "project",
+         "user",
+         "route",
+         "expression"
+        ],
+        "default": "processor"
+       },
+       "expression": {
+        "description": "It gives the key as a text. It is necessary for `expression`, and not permitted for another value of `by`.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/Expression"
+         }
+        ]
+       }
+      }
+     },
+     "LlmSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A setting that is absent has the default value of the provider. Providers have different ranges for\n`temperature` and for the penalties, so a job can fail with the answer of the provider.\n",
+      "required": [
+       "model",
+       "user_prompt_id"
+      ],
+      "properties": {
+       "model": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "The name of the model."
+       },
+       "secret_id": {
+        "description": "The secret with the key and the address of the provider. A graph cannot name an address.\nA draft can be without it. The start of a run refuses a processor with no secret.\n",
+        "allOf": [
+         {
+          "$ref": "#/$defs/Id"
+         }
+        ]
+       },
+       "system_prompt_id": {
+        "description": "The prompt with the instructions for the model.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/Id"
+         }
+        ]
+       },
+       "user_prompt_id": {
+        "description": "The prompt that the worker fills for each job.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/Id"
+         }
+        ]
+       },
+       "max_tokens": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+       },
+       "temperature": {
+        "type": "number"
+       },
+       "top_p": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "top_k": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 9007199254740991
+       },
+       "repeat_penalty": {
+        "type": "number",
+        "minimum": 0
+       },
+       "presence_penalty": {
+        "type": "number"
+       },
+       "frequency_penalty": {
+        "type": "number"
+       }
+      }
+     },
+     "Id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "A UUID version 7 in lower case. It has no meaning."
+     }
+    }
+   }
+  },
+  {
+   "kind": "table_sink",
+   "configuration_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "settings"
+    ],
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "default": true
+     },
+     "input": {
+      "$ref": "#/$defs/ProcessorInput"
+     },
+     "output": {
+      "$ref": "#/$defs/ProcessorOutput"
+     },
+     "limits": {
+      "$ref": "#/$defs/ProcessorLimits"
+     },
+     "settings": {
+      "$ref": "#/$defs/TableSinkSettings"
+     }
+    },
+    "$defs": {
+     "ProcessorInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the rows of a state become jobs.",
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "each_row",
+         "batch"
+        ],
+        "default": "each_row",
+        "description": "A join and a file source permit only `each_row`."
+       },
+       "batch_max_rows": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4096,
+        "default": 1,
+        "description": "The largest number of rows in one job. With `each_row`, only 1 is permitted."
+       }
+      }
+     },
+     "ProcessorOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How a result becomes rows.",
+      "properties": {
+       "expand": {
+        "description": "The column whose array gives one row for each item. Each other array stays JSON.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/ColumnName"
+         }
+        ]
+       },
+       "objects": {
+        "type": "string",
+        "enum": [
+         "columns",
+         "json"
+        ],
+        "default": "columns",
+        "description": "With `columns`, each field of an object becomes a column. With `json`, the object stays one value."
+       },
+       "carry": {
+        "$ref": "#/$defs/Carry"
+       },
+       "rename": {
+        "type": "array",
+        "maxItems": 1000,
+        "description": "The columns that get another name. Each `from` and each `to` occurs one time.\nIt is for the columns of the result. It does not change a carried column.\nFor the kind `expression`, `to` cannot be the name of another column of `settings.columns`, unless that column\nalso gets another name. Thus two columns can change their names with each other.\n",
+        "items": {
+         "$ref": "#/$defs/RenamedColumn"
+        }
+       },
+       "computed": {
+        "type": "array",
+        "maxItems": 1000,
+        "items": {
+         "$ref": "#/$defs/ComputedColumn"
+        }
+       }
+      }
+     },
+     "ColumnName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The name of a column in its final form: Unicode NFC, lower case, and only letters, digits and `_`.\nIt does not start or end with `_`, and it has at most 200 characters.\nThe engine refuses another form with `column_name_invalid`.\nIt does not change the name, because other parts of the graph use it.\n"
+     },
+     "Carry": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The columns of the input row that go to the result. Without `carry`, no column goes.\nFor the kind `expression`, the default is `all`. It is not permitted for a join and a file source.\nWith the input mode `batch`, only the kind `expression` can have it.\n\nA column of the result replaces a carried column with the same name. A save refuses another carried column with\n`column_type_conflict` when an input state and an output state declare types for it that have no value in common,\nfor example `text` and `integer`. A route with a check does not count.\n",
+      "required": [
+       "mode"
+      ],
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "all",
+         "only",
+         "except"
+        ]
+       },
+       "columns": {
+        "type": "array",
+        "maxItems": 1000,
+        "description": "The columns for `only` and `except`, which need one or more. With `all`, it is not permitted.",
+        "items": {
+         "$ref": "#/$defs/ColumnName"
+        }
+       }
+      }
+     },
+     "RenamedColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "from",
+       "to"
+      ],
+      "properties": {
+       "from": {
+        "$ref": "#/$defs/ColumnName"
+       },
+       "to": {
+        "$ref": "#/$defs/ColumnName"
+       }
+      }
+     },
+     "ComputedColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name",
+       "expression"
+      ],
+      "properties": {
+       "name": {
+        "$ref": "#/$defs/ColumnName"
+       },
+       "expression": {
+        "$ref": "#/$defs/Expression"
+       }
+      }
+     },
+     "Expression": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A CEL expression. It sees only `row`, `attempt`, `now` and `seed`."
+     },
+     "ProcessorLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "delay_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 86400000,
+        "default": 0,
+        "description": "The time to wait before each job, in milliseconds."
+       },
+       "concurrency": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000,
+        "description": "The largest number of jobs with the same concurrency key that run at one time.\nWithout it, the processor sets no limit.\n"
+       },
+       "concurrency_key": {
+        "$ref": "#/$defs/ConcurrencyKey"
+       },
+       "max_attempts": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 3,
+        "description": "The largest number of attempts for one job."
+       }
+      }
+     },
+     "ConcurrencyKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What gives the key of a job for `concurrency`. Without it, all jobs of the processor have one key.",
+      "properties": {
+       "by": {
+        "type": "string",
+        "enum": [
+         "processor",
+         "project",
+         "user",
+         "route",
+         "expression"
+        ],
+        "default": "processor"
+       },
+       "expression": {
+        "description": "It gives the key as a text. It is necessary for `expression`, and not permitted for another value of `by`.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/Expression"
+         }
+        ]
+       }
+      }
+     },
+     "TableSinkSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "table"
+      ],
+      "properties": {
+       "secret_id": {
+        "description": "The secret with the key and the address of the database.\nA draft can be without it. The start of a run refuses a processor with no secret.\n",
+        "allOf": [
+         {
+          "$ref": "#/$defs/Id"
+         }
+        ]
+       },
+       "table": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "The name of the table."
+       },
+       "index_columns": {
+        "type": "array",
+        "maxItems": 100,
+        "items": {
+         "$ref": "#/$defs/ColumnName"
+        }
+       }
+      }
+     },
+     "Id": {
+      "type": "string",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "description": "A UUID version 7 in lower case. It has no meaning."
+     }
+    }
+   }
+  },
+  {
+   "kind": "wasm",
+   "configuration_schema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "settings"
+    ],
+    "properties": {
+     "enabled": {
+      "type": "boolean",
+      "default": true
+     },
+     "input": {
+      "$ref": "#/$defs/ProcessorInput"
+     },
+     "output": {
+      "$ref": "#/$defs/ProcessorOutput"
+     },
+     "limits": {
+      "$ref": "#/$defs/ProcessorLimits"
+     },
+     "settings": {
+      "$ref": "#/$defs/WasmSettings"
+     }
+    },
+    "$defs": {
+     "ProcessorInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the rows of a state become jobs.",
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "each_row",
+         "batch"
+        ],
+        "default": "each_row",
+        "description": "A join and a file source permit only `each_row`."
+       },
+       "batch_max_rows": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4096,
+        "default": 1,
+        "description": "The largest number of rows in one job. With `each_row`, only 1 is permitted."
+       }
+      }
+     },
+     "ProcessorOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How a result becomes rows.",
+      "properties": {
+       "expand": {
+        "description": "The column whose array gives one row for each item. Each other array stays JSON.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/ColumnName"
+         }
+        ]
+       },
+       "objects": {
+        "type": "string",
+        "enum": [
+         "columns",
+         "json"
+        ],
+        "default": "columns",
+        "description": "With `columns`, each field of an object becomes a column. With `json`, the object stays one value."
+       },
+       "carry": {
+        "$ref": "#/$defs/Carry"
+       },
+       "rename": {
+        "type": "array",
+        "maxItems": 1000,
+        "description": "The columns that get another name. Each `from` and each `to` occurs one time.\nIt is for the columns of the result. It does not change a carried column.\nFor the kind `expression`, `to` cannot be the name of another column of `settings.columns`, unless that column\nalso gets another name. Thus two columns can change their names with each other.\n",
+        "items": {
+         "$ref": "#/$defs/RenamedColumn"
+        }
+       },
+       "computed": {
+        "type": "array",
+        "maxItems": 1000,
+        "items": {
+         "$ref": "#/$defs/ComputedColumn"
+        }
+       }
+      }
+     },
+     "ColumnName": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The name of a column in its final form: Unicode NFC, lower case, and only letters, digits and `_`.\nIt does not start or end with `_`, and it has at most 200 characters.\nThe engine refuses another form with `column_name_invalid`.\nIt does not change the name, because other parts of the graph use it.\n"
+     },
+     "Carry": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The columns of the input row that go to the result. Without `carry`, no column goes.\nFor the kind `expression`, the default is `all`. It is not permitted for a join and a file source.\nWith the input mode `batch`, only the kind `expression` can have it.\n\nA column of the result replaces a carried column with the same name. A save refuses another carried column with\n`column_type_conflict` when an input state and an output state declare types for it that have no value in common,\nfor example `text` and `integer`. A route with a check does not count.\n",
+      "required": [
+       "mode"
+      ],
+      "properties": {
+       "mode": {
+        "type": "string",
+        "enum": [
+         "all",
+         "only",
+         "except"
+        ]
+       },
+       "columns": {
+        "type": "array",
+        "maxItems": 1000,
+        "description": "The columns for `only` and `except`, which need one or more. With `all`, it is not permitted.",
+        "items": {
+         "$ref": "#/$defs/ColumnName"
+        }
+       }
+      }
+     },
+     "RenamedColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "from",
+       "to"
+      ],
+      "properties": {
+       "from": {
+        "$ref": "#/$defs/ColumnName"
+       },
+       "to": {
+        "$ref": "#/$defs/ColumnName"
+       }
+      }
+     },
+     "ComputedColumn": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "name",
+       "expression"
+      ],
+      "properties": {
+       "name": {
+        "$ref": "#/$defs/ColumnName"
+       },
+       "expression": {
+        "$ref": "#/$defs/Expression"
+       }
+      }
+     },
+     "Expression": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A CEL expression. It sees only `row`, `attempt`, `now` and `seed`."
+     },
+     "ProcessorLimits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "delay_ms": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 86400000,
+        "default": 0,
+        "description": "The time to wait before each job, in milliseconds."
+       },
+       "concurrency": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000,
+        "description": "The largest number of jobs with the same concurrency key that run at one time.\nWithout it, the processor sets no limit.\n"
+       },
+       "concurrency_key": {
+        "$ref": "#/$defs/ConcurrencyKey"
+       },
+       "max_attempts": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 3,
+        "description": "The largest number of attempts for one job."
+       }
+      }
+     },
+     "ConcurrencyKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What gives the key of a job for `concurrency`. Without it, all jobs of the processor have one key.",
+      "properties": {
+       "by": {
+        "type": "string",
+        "enum": [
+         "processor",
+         "project",
+         "user",
+         "route",
+         "expression"
+        ],
+        "default": "processor"
+       },
+       "expression": {
+        "description": "It gives the key as a text. It is necessary for `expression`, and not permitted for another value of `by`.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/Expression"
+         }
+        ]
+       }
+      }
+     },
+     "WasmSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "code"
+      ],
+      "properties": {
+       "code": {
+        "$ref": "#/$defs/SandboxCode"
+       }
+      }
+     },
+     "SandboxCode": {
+      "description": "User code that runs in the runner.",
+      "oneOf": [
+       {
+        "$ref": "#/$defs/LuaCode"
+       },
+       {
+        "$ref": "#/$defs/ModuleCode"
+       }
+      ]
+     },
+     "LuaCode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "type",
+       "source"
+      ],
+      "properties": {
+       "type": {
+        "type": "string",
+        "enum": [
+         "lua"
+        ]
+       },
+       "source": {
+        "type": "string",
+        "minLength": 1,
+        "description": "The text of the Lua script."
+       }
+      }
+     },
+     "ModuleCode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "type",
+       "digest"
+      ],
+      "properties": {
+       "type": {
+        "type": "string",
+        "enum": [
+         "module"
+        ]
+       },
+       "digest": {
+        "description": "The digest of a module that the project has.",
+        "allOf": [
+         {
+          "$ref": "#/$defs/Sha256"
+         }
+        ]
+       }
+      }
+     },
+     "Sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "A SHA-256 digest in lower case."
+     }
+    }
+   }
+  }
+ ]
+}

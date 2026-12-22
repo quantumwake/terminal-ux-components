@@ -227,3 +227,7 @@ export type { GateListProps, GateRow, GateAction, GateKind } from './components/
 // Alethic studio W1 (0.24.0)
 export { ToastProvider, useToast } from './components/Toast';
 export type { ToastProviderProps, ToastOptions, ToastEntry, ToastApi, ToastTone, ToastPlacement } from './components/Toast';
+export { SchemaForm, fieldId as schemaFieldId, words as schemaLabel } from './components/SchemaForm';
+export type { SchemaFormProps, SchemaFormError, SchemaFieldOptions, SchemaFieldRenderProps } from './components/SchemaForm';
+export { compileSchema, validateValue as validateSchemaValue, initialValue as schemaInitialValue, toPointer, escapePointer, valueAt, SchemaError } from './components/jsonSchema';
+export type { JsonSchema, SchemaNode, ObjectNode as SchemaObjectNode, StringNode as SchemaStringNode, NumberNode as SchemaNumberNode, BooleanNode as SchemaBooleanNode, ArrayNode as SchemaArrayNode, OneOfNode as SchemaOneOfNode, FieldError as SchemaFieldError } from './components/jsonSchema';
