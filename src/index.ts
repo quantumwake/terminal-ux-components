@@ -231,3 +231,7 @@ export { SchemaForm, fieldId as schemaFieldId, words as schemaLabel } from './co
 export type { SchemaFormProps, SchemaFormError, SchemaFieldOptions, SchemaFieldRenderProps } from './components/SchemaForm';
 export { compileSchema, validateValue as validateSchemaValue, initialValue as schemaInitialValue, toPointer, escapePointer, valueAt, SchemaError } from './components/jsonSchema';
 export type { JsonSchema, SchemaNode, ObjectNode as SchemaObjectNode, StringNode as SchemaStringNode, NumberNode as SchemaNumberNode, BooleanNode as SchemaBooleanNode, ArrayNode as SchemaArrayNode, OneOfNode as SchemaOneOfNode, FieldError as SchemaFieldError } from './components/jsonSchema';
+export { TextDiff } from './components/TextDiff';
+export type { TextDiffProps, TextDiffView } from './components/TextDiff';
+export { diffLines, splitLines } from './components/diffLines';
+export type { DiffLine, DiffKind, DiffResult, DiffOptions } from './components/diffLines';
