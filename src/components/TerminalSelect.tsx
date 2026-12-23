@@ -1,5 +1,7 @@
 import React from 'react';
 import { useTheme } from '../theme';
+import { nativeFieldProps } from './nativeField';
+import type { NativeFieldProps } from './nativeField';
 
 // TerminalSelect — a native <select> styled from the theme (consistent with
 // TerminalInput). A lightweight, dependency-free alternative to TerminalDropdown
@@ -14,7 +16,7 @@ export interface TerminalSelectOption {
     hint?: string;
 }
 
-export interface TerminalSelectProps {
+export interface TerminalSelectProps extends NativeFieldProps {
     value: string;
     options: (TerminalSelectOption | string)[];
     onChange?: (value: string) => void;
@@ -23,14 +25,8 @@ export interface TerminalSelectProps {
     className?: string;
 }
 
-export const TerminalSelect: React.FC<TerminalSelectProps> = ({
-    value,
-    options,
-    onChange,
-    disabled = false,
-    size = 'default',
-    className = '',
-}) => {
+export const TerminalSelect: React.FC<TerminalSelectProps> = (props) => {
+    const { value, options, onChange, disabled = false, size = 'default', className = '' } = props;
     const theme = useTheme();
     const opts = options.map((o) => {
         if (typeof o === 'string') return { value: o, label: o, disabled: false };
@@ -49,6 +45,7 @@ export const TerminalSelect: React.FC<TerminalSelectProps> = ({
 
     return (
         <select
+            {...nativeFieldProps(props)}
             value={value}
             disabled={disabled}
             onChange={(e) => onChange?.(e.target.value)}

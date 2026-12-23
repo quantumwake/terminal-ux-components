@@ -68,6 +68,7 @@ export type { TerminalLabelProps } from './components/TerminalLabel';
 
 export { TerminalInput } from './components/TerminalInput';
 export type { TerminalInputProps } from './components/TerminalInput';
+export type { NativeFieldProps } from './components/nativeField';
 
 export { TerminalCheckbox } from './components/TerminalCheckbox';
 export type { TerminalCheckboxProps, TerminalCheckboxChangeEvent } from './components/TerminalCheckbox';

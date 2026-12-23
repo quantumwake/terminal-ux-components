@@ -14,7 +14,18 @@ export interface TerminalButtonProps {
     title?: string;
     /** Accessible name when the label alone doesn't say what the button does ("add 3 selected"). */
     'aria-label'?: string;
+    /**
+     * The native button type. Default 'button', so a TerminalButton inside a
+     * form never submits it by accident. Give 'submit' for the button that
+     * sends the form. Before 0.24.0 there was no default (the browser's
+     * 'submit' inside a form). Another value counts as 'button'.
+     */
+    type?: 'button' | 'submit' | 'reset';
+    /** The id of a form the button belongs to when it is outside it (a dialog's accept button for a SchemaForm). */
+    form?: string;
 }
+
+const BUTTON_TYPES = ['button', 'submit', 'reset'] as const;
 
 // The primary button is the accent with ink text, in every theme (style
 // guide, "Colour tokens"): drawn from the studio variables, so it follows
@@ -69,6 +80,8 @@ export const TerminalButton: React.FC<TerminalButtonProps> = ({
     className = '',
     title,
     'aria-label': ariaLabel,
+    type = 'button',
+    form,
 }) => {
     const theme = useTheme();
     const [hover, setHover] = useState(false);
@@ -116,6 +129,8 @@ export const TerminalButton: React.FC<TerminalButtonProps> = ({
             style={look ? { ...look, ...own } : own}
             onMouseEnter={look ? () => setHover(true) : undefined}
             onMouseLeave={look ? () => setHover(false) : undefined}
+            type={BUTTON_TYPES.includes(type) ? type : 'button'}
+            form={form}
             data-variant={variant}
             onClick={!disabled ? onClick : undefined}
             disabled={disabled}
