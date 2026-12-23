@@ -165,6 +165,15 @@ this rule and written out:
 - `text` = text-primary; `textBody` = text-secondary; `textMuted` =
   text-body; `textFaint` = text-muted, lightened until 4.5:1 on `card`;
   `textQuiet` = text-subdued, lightened until 3.6:1; `textDim` = text-disabled
+- Then (0.24.0) `textQuiet` and `textFaint` are moved in HSL lightness
+  (hue and saturation kept; lighter in a dark theme, darker in a light
+  one) by the smallest step (0.1%) that gives 4.5:1 on every surface that
+  carries text: `ground`, `header`, `panel`, `card`, `selected`,
+  `segment`, `rowSelected`, `inspector`, `track`, `paneFocus`,
+  `activeSurface` and `waitingSurface`. Where they differ, `textFaint` is
+  then moved on until it is at least 1.1 times `textQuiet`'s contrast on
+  `card`, so the ladder stays visible: `text` > `textMuted` > `textFaint`
+  ≥ `textQuiet` > `textDim`. `codeComment` follows `textFaint`.
 - `accent` = accent; `link` = accent-bright; `notice` = accent-glow;
   `ink` = base; `accentLine` = 40% base→accent
 - `splitter` = border-subtle, lightened until 3:1 on `selected`
@@ -222,8 +231,8 @@ set draws Oxide exactly as before. The core tokens, per theme:
 | line | `--studio-line` | `#3c3d44` | `#2a2622` | `#c5ced8` | `#d6cab5` | `#2c3542` | `#2d2745` | `#1a363b` | `#3a2e14` | `#1e3a22` | `#4a2228` |
 | text | `--studio-text` | `#f1ece6` | `#ece6df` | `#1c232c` | `#1f2433` | `#f2f5f8` | `#f3f0ff` | `#e8fbfb` | `#ffe7a3` | `#d8ffd0` | `#f6eee8` |
 | textMuted | `--studio-text-muted` | `#d3ccc4` | `#c9c0b6` | `#3f4853` | `#3b4152` | `#c5ced8` | `#c4bce0` | `#a9cfd0` | `#c9a85c` | `#8fbf86` | `#cbb8b0` |
-| textFaint | `--studio-text-faint` | `#b8b1a9` | `#a39a90` | `#56606b` | `#575c6b` | `#8b97a6` | `#9c93bd` | `#7fa9ab` | `#a08040` | `#6a9a62` | `#a08078` |
-| textQuiet | `--studio-text-quiet` | `#aaa39b` | `#8a8178` | `#56606b` | `#575c6b` | `#6e7b8b` | `#776f96` | `#5e8587` | `#856f41` | `#55794f` | `#856b65` |
+| textFaint | `--studio-text-faint` | `#b8b1a9` | `#a39a90` | `#56606b` | `#575c6b` | `#8b97a6` | `#9c93bd` | `#7fa9ab` | `#a88743` | `#6a9a62` | `#a3857d` |
+| textQuiet | `--studio-text-quiet` | `#aba59d` | `#938b82` | `#56606b` | `#575c6b` | `#838f9d` | `#8c86a7` | `#699597` | `#9a814b` | `#648f5d` | `#997e78` |
 | accent | `--studio-accent` | `#e8743b` | `#e8743b` | `#b3470f` | `#2b4f9e` | `#7aa2c7` | `#b18cff` | `#2fd6c3` | `#ffb000` | `#3dcc6e` | `#e23b3b` |
 | link | `--studio-link` | `#f2a679` | `#f0a070` | `#a8410c` | `#2b4f9e` | `#b7d0e6` | `#d2b8ff` | `#7ff0e2` | `#ffc44d` | `#7dff9a` | `#ff8a7a` |
 | ink | `--studio-ink` | `#160d07` | `#160d07` | `#ffffff` | `#ffffff` | `#0e1116` | `#100e1a` | `#071214` | `#0c0a06` | `#050805` | `#12080a` |
@@ -258,7 +267,7 @@ What each role is for:
 | `text` | Titles and values |
 | `textMuted` | Body text, menu items at rest |
 | `textFaint` | Secondary text, captions, inactive tabs |
-| `textQuiet` | Column headers, group labels, field captions (3:1 floor, not for sentences) |
+| `textQuiet` | Column headers, group labels, status-bar labels, field captions (4.5:1 floor: it is 11-12 px text; not for sentences) |
 | `accent` | The one thing marked: active item bar, primary button, focus ring, active window |
 | `link` | Links in text |
 | `ink` | Text on an `accent` fill |
@@ -268,7 +277,14 @@ What each role is for:
 Tested for every theme on `ground`, `panel` and `card`:
 
 - `text` ≥ 7:1; `textMuted` and `textFaint` ≥ 4.5:1 (body text)
-- `textQuiet` ≥ 3:1 on `panel` (labels only)
+- `textMuted`, `textFaint` and `textQuiet` ≥ 4.5:1 on every surface that
+  carries text (`ground`, `header`, `panel`, `card`, `selected`, `segment`,
+  `rowSelected`, `inspector`, `track`, `paneFocus`, `activeSurface`,
+  `waitingSurface`). Until 0.24.0 the guide gave `textQuiet` a 3:1 floor
+  on `panel` only; that was wrong, as the library draws 11-12 px text in
+  it (group labels, status-bar labels, field captions).
+- `textDim` has no text floor: it is for marks (an inactive chevron), not
+  for words.
 - `accent` and every state colour ≥ 3:1 (marks, dots, focus rings)
 - `ink` on `accent` ≥ 4.5:1; `splitter` on `selected` ≥ 3:1
 
@@ -506,8 +522,31 @@ phone when it is that narrow.
 | `FileTree` | `items` ([{ id, parent, label, folder, icon, meta, disabled }]), `label`, `selected`, `onSelect(id, item)`, `onActivate(id, item)`, `expanded` / `defaultExpanded` / `onExpandedChange`, `selectionFollowsFocus`, `compare`, `emptyText`, `dense` |
 
 Changes in 0.24.0: the parts the Alethic studio needs beside the shell
-(RFC-0008 §3.4, W1), and three changes to existing form controls. Nothing
-that was here draws differently.
+(RFC-0008 §3.4, W1), three changes to existing form controls, and lighter
+quiet text in eight themes.
+
+- **`textQuiet` (and `textFaint` in two themes) is lighter**, so 11-12 px
+  labels (side-menu group labels, status-bar labels and counts, headings
+  and field captions) read at 4.5:1 on every surface that carries text.
+  Axe in Chromium measured 3.82-4.34:1 before in slate, dusk, tide, bbs,
+  phosphor and october; graphite and Oxide were under 4.5:1 on
+  `selected`. Hue is kept; Paper and Linen do not change. The Oxide value
+  is also the library fallback (`var(--studio-text-quiet, #938b82)`), so a
+  host with no theme set sees it too. "Lowest" is the lowest ratio over
+  those surfaces:
+
+| Theme | Token | Before | 0.24.0 | Before: lowest | 0.24.0: lowest |
+|---|---|---|---|---|---|
+| Graphite (`graphite`) | `textQuiet` | `#aaa39b` | `#aba59d` | 4.41:1 on `selected` | 4.50:1 on `selected` |
+| Oxide (`dark`) | `textQuiet` | `#8a8178` | `#938b82` | 3.96:1 on `selected` | 4.51:1 on `selected` |
+| Slate (`slate`) | `textQuiet` | `#6e7b8b` | `#838f9d` | 3.43:1 on `selected` | 4.50:1 on `selected` |
+| Dusk (`dusk`) | `textQuiet` | `#776f96` | `#8c86a7` | 3.36:1 on `selected` | 4.54:1 on `selected` |
+| Tide (`tide`) | `textQuiet` | `#5e8587` | `#699597` | 3.69:1 on `selected` | 4.52:1 on `selected` |
+| BBS (`bbs`) | `textQuiet` | `#856f41` | `#9a814b` | 3.49:1 on `activeSurface` | 4.51:1 on `activeSurface` |
+| BBS (`bbs`) | `textFaint` | `#a08040` | `#a88743` | 4.54:1 on `activeSurface` | 4.99:1 on `activeSurface` |
+| Phosphor (`phosphor`) | `textQuiet` | `#55794f` | `#648f5d` | 3.41:1 on `selected` | 4.53:1 on `selected` |
+| Red October (`october`) | `textQuiet` | `#856b65` | `#997e78` | 3.45:1 on `selected` | 4.51:1 on `selected` |
+| Red October (`october`) | `textFaint` | `#a08078` | `#a3857d` | 4.71:1 on `selected` | 4.99:1 on `selected` |
 
 - `TerminalButton` takes `type` ('button', 'submit' or 'reset'), default
   **'button'**, and `form` (the id of a form it is outside). Before, it had

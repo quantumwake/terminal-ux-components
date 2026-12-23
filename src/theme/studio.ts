@@ -103,7 +103,7 @@ export const studioDark: Palette = {
     text: '#ece6df',
     textMuted: '#c9c0b6',
     textFaint: '#a39a90',
-    textQuiet: '#8a8178',
+    textQuiet: '#938b82',
     textBody: '#e2dbd2',
     textDim: '#6a6158',
     accent: '#e8743b',

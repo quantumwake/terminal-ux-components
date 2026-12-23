@@ -19,7 +19,7 @@ describe('studio tokens', () => {
         expect(studioDark.inspector).toBe('#131110');
         expect(studioDark.terminal).toBe('#0a0908');
         expect(studioDark.dashed).toBe('#3a342e');
-        expect(studioDark.textQuiet).toBe('#8a8178');
+        expect(studioDark.textQuiet).toBe('#938b82');
         expect(studioDark.job).toEqual({
             coordinator: '#f2b35b',
             builder: '#e8743b',
