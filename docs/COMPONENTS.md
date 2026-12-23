@@ -347,6 +347,27 @@ backdrop close, portal).
   `acceptLabel` the buttons say **Discard** and **Confirm**, as before
   0.23.0.
 
+## `TerminalButton`, `TerminalInput`, `TerminalSelect` in a form
+
+```tsx
+<form id="bucket" onSubmit={save}>
+  <TerminalLabel htmlFor="bucket-name" required>Name</TerminalLabel>
+  <TerminalInput id="bucket-name" name="name" required value={name} onChange={(e) => setName(e.target.value)}
+    aria-describedby="bucket-name-help" aria-invalid={Boolean(nameProblem)} />
+  <span id="bucket-name-help">{nameProblem ?? 'Lower-case letters and dashes.'}</span>
+  <TerminalButton variant="secondary" onClick={preview}>Preview</TerminalButton>  {/* type="button": does not send */}
+  <TerminalButton type="submit">Save</TerminalButton>
+</form>
+```
+
+- `TerminalButton` `type`: 'button' (default since 0.24.0), 'submit' or
+  'reset'. Before 0.24.0 a TerminalButton in a form submitted it; give the
+  send button `type="submit"`. `form={id}` ties a button outside the form
+  to it (a dialog's accept button).
+- `TerminalInput` and `TerminalSelect` pass `id`, `name`, `required`,
+  `aria-label`, `aria-labelledby`, `aria-describedby` and `aria-invalid`
+  to the `<input>` or `<select>`. `aria-invalid={false}` is left out.
+
 ## `SchemaForm`
 
 A form from a JSON Schema, for a value the page owns. Put it in a dialog

@@ -53,6 +53,7 @@
     "docs/STYLE-GUIDE.md",
     "docs/COMPONENTS.md",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "sideEffects": false,

@@ -499,21 +499,26 @@ For a question before a change, with the action on the button and "Cancel" besid
 <form style={{ display: 'grid', gap: 14 }}>
   <div>
     <TerminalLabel htmlFor="name" required>Name</TerminalLabel>
-    <TerminalInput name="name" value={name} onChange={(e) => setName(e.target.value)} />
+    <TerminalInput id="name" name="name" required value={name} onChange={(e) => setName(e.target.value)} />
   </div>
   <div>
-    <TerminalLabel>Tier</TerminalLabel>
-    <TerminalSelect value={tier} onChange={setTier} options={[
+    <TerminalLabel htmlFor="tier">Tier</TerminalLabel>
+    <TerminalSelect id="tier" name="tier" value={tier} onChange={setTier} options={[
       { value: 'disk', label: 'Disk' },
       { value: 'archive', label: 'Archive', disabled: true, hint: 'coming soon' },
     ]} />
   </div>
   <TerminalToggle label="Replicate" description="Keep three copies." checked={replicate} onChange={setReplicate} />
+  <TerminalButton type="submit">Save</TerminalButton>
 </form>
 ```
 
 `TerminalInput.onChange` gets the DOM event; `TerminalSelect.onChange` and
-`TerminalToggle.onChange` get the value.
+`TerminalToggle.onChange` get the value. `TerminalInput` and
+`TerminalSelect` pass `id`, `name`, `required`, `aria-label`,
+`aria-labelledby`, `aria-describedby` and `aria-invalid` to the native
+element. A `TerminalButton` is `type="button"` unless you give
+`type="submit"` (since 0.24.0).
 
 ### Resizable split panes
 
@@ -638,6 +643,9 @@ Terse rules for generating correct code with this package.
     `FileTree`: `selected` + `onSelect(id, item)`, `expanded` +
     `onExpandedChange` (or `defaultExpanded`). `TextDiff`: `view` +
     `onViewChange`.
+- **Buttons in forms**: `TerminalButton` is `type="button"` by default;
+  give `type="submit"` to the button that sends the form (`form={id}` from
+  outside it).
 - **Callback shapes**: `TerminalInput.onChange(event)`;
   `TerminalSelect.onChange(value)`; `TerminalToggle.onChange(checked)`;
   `TerminalCheckbox.onChange({ target: { checked } })`;

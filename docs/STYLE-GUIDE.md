@@ -506,7 +506,21 @@ phone when it is that narrow.
 | `FileTree` | `items` ([{ id, parent, label, folder, icon, meta, disabled }]), `label`, `selected`, `onSelect(id, item)`, `onActivate(id, item)`, `expanded` / `defaultExpanded` / `onExpandedChange`, `selectionFollowsFocus`, `compare`, `emptyText`, `dense` |
 
 Changes in 0.24.0: the parts the Alethic studio needs beside the shell
-(RFC-0008 §3.4, W1). All are new; nothing that was here draws differently.
+(RFC-0008 §3.4, W1), and three changes to existing form controls. Nothing
+that was here draws differently.
+
+- `TerminalButton` takes `type` ('button', 'submit' or 'reset'), default
+  **'button'**, and `form` (the id of a form it is outside). Before, it had
+  no type, so inside a form it was the browser's default, submit: a press
+  on any TerminalButton in a form sent the form. **Upgrade**: a page that
+  relied on that gives its send button `type="submit"`. (StateFS's UI has
+  no `<form>` with a TerminalButton in it, so nothing there changes.)
+  Another type value counts as 'button'.
+- `TerminalInput` and `TerminalSelect` take `id`, `name`, `required`,
+  `aria-label`, `aria-labelledby`, `aria-describedby` and `aria-invalid`,
+  and pass them to the native element, so a label (`htmlFor`), the help
+  and the problem name the field (WCAG 1.3.1, 3.3.1). `aria-invalid`
+  false is left out. Without them the controls are as before.
 
 - New `ToastProvider` and `useToast()`: a toast queue for something that
   has happened ("Saved", "The run failed"). A toast never asks a question;
@@ -579,7 +593,12 @@ Changes in 0.24.0: the parts the Alethic studio needs beside the shell
   ended by CRLF, LF or CR alone) are not compared, and the component says
   so. Texts that differ only in line endings say "Only line endings
   changed". Opening a fold puts focus on its first line; the diff area is a
-  tab stop, so the keyboard can scroll it. Line numbers are `textFaint`.
+  tab stop, so the keyboard can scroll it. Line numbers are `textFaint`
+  (before: `textQuiet`, 4.24:1 on `diffRemoved` in graphite).
+  `TextDiff.contrast.test.tsx` reads each piece of text TextDiff renders,
+  with its colour and the surface under it, in every theme and both views:
+  text at least 4.5:1, the + and − marks at least 3:1. Axe in Chromium on
+  the same render finds no contrast problem in any theme.
 - New `FileTree`, with `pathsToTreeItems`: files and folders as the
   WAI-ARIA tree pattern on `groupTree` and `flattenTree`. Each row is a
   `treeitem` with `aria-level`, `aria-setsize`, `aria-posinset`, and
