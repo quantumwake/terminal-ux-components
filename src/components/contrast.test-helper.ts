@@ -69,7 +69,8 @@ function backgroundOf(el: HTMLElement, vars: Record<string, string>, base: strin
     const layers: Rgba[] = [];
     for (let e: HTMLElement | null = el; e; e = e.parentElement) {
         const raw = e.style.backgroundColor || e.style.background;
-        if (!raw) continue;
+        // No background ('none', a gradient or image is not read) lets the one under it show.
+        if (!raw || raw === 'none') continue;
         const c = parse(resolve(raw, vars));
         if (!c) throw new Error(`renderedContrast: cannot read the background "${raw}"`);
         layers.push(c);

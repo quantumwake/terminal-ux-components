@@ -15,7 +15,11 @@ X.Y.Z". This file lists what a host must do when it upgrades.
   4.5:1 on every surface the library draws text on; before, 11-12 px
   labels were 3.36-4.41:1 at their lowest (axe in Chromium: 3.82-4.34:1 in
   slate, dusk, tide, bbs, phosphor and october). Paper and Linen do not
-  change. A host that pins these colours itself keeps its own. "Lowest" is
+  change. A host with no theme set also gets the new Oxide value: it is
+  the library fallback, `var(--studio-text-quiet, #938b82)` (before
+  `#8a8178`). A host that pins these colours itself keeps its own. The
+  thread position in `ThreadRow` is now `textQuiet` (it was `textDim`, as
+  low as 1.94:1). "Lowest" is
   the lowest ratio over `ground`, `header`, `panel`, `card`, `selected`,
   `segment`, `rowSelected`, `inspector`, `track`, `paneFocus`,
   `activeSurface` and `waitingSurface`:

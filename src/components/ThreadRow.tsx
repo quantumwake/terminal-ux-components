@@ -8,7 +8,8 @@ const kindColor = (kind: string) => (kind === 'pass' ? studio.job.reviewer : pos
 
 const ink = studio.ink;
 const body = studio.textBody;
-const posColor = studio.textDim;
+// The position is text (10 px): textQuiet, 4.5:1 in every theme. textDim is for marks.
+const posColor = studio.textQuiet;
 
 export interface ThreadReply {
     glyph: string;

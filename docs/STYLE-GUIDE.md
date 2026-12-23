@@ -133,7 +133,7 @@ carries over; Graphite is what an app draws when nothing is saved.
 | id | Label | Scheme | Character | Where its palette comes from |
 |---|---|---|---|---|
 | `graphite` | Graphite | dark | The softer dark; **the default** | Studio's Graphite, verbatim |
-| `dark` | Oxide | dark | The original warm dark | The library's own fallbacks (unchanged) |
+| `dark` | Oxide | dark | The original warm dark | The library's own fallbacks |
 | `light` | Paper | light | Daylight | Studio's light palette, verbatim |
 | `linen` | Linen | light | Cream paper, ink blue | Classic's Linen (see note) |
 | `slate` | Slate | dark | Clean professional, steel accent | Classic, derived |
@@ -284,7 +284,12 @@ Tested for every theme on `ground`, `panel` and `card`:
   on `panel` only; that was wrong, as the library draws 11-12 px text in
   it (group labels, status-bar labels, field captions).
 - `textDim` has no text floor: it is for marks (an inactive chevron), not
-  for words.
+  for words. No part draws text in it (`ThreadRow.contrast.test.tsx`
+  checks the sources); the thread position in `ThreadRow` is `textQuiet`
+  since 0.24.0.
+- `chip` is not a surface for quiet or faint text: `textQuiet` and
+  `textFaint` go as low as 3.71:1 on it (BBS). Text on a chip is `text`
+  or `textMuted` (at least 6.1:1).
 - `accent` and every state colour ≥ 3:1 (marks, dots, focus rings)
 - `ink` on `accent` ≥ 4.5:1; `splitter` on `selected` ≥ 3:1
 
@@ -532,8 +537,9 @@ quiet text in eight themes.
   phosphor and october; graphite and Oxide were under 4.5:1 on
   `selected`. Hue is kept; Paper and Linen do not change. The Oxide value
   is also the library fallback (`var(--studio-text-quiet, #938b82)`), so a
-  host with no theme set sees it too. "Lowest" is the lowest ratio over
-  those surfaces:
+  host with no theme set sees it too. The thread position in `ThreadRow`
+  moves from `textDim` (as low as 1.94:1) to `textQuiet`. "Lowest" is the
+  lowest ratio over those surfaces:
 
 | Theme | Token | Before | 0.24.0 | Before: lowest | 0.24.0: lowest |
 |---|---|---|---|---|---|
