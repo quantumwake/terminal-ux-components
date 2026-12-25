@@ -44,6 +44,7 @@ export const SHELL_CSS = `
 .tux-stack .tux-gcell-rule{display:none}
 }
 @media (max-width:640px){.tux-group-noun{display:none}}
+.tux-tree-row:hover:not([aria-selected="true"]){background:var(--studio-row-selected,#221d19);color:var(--studio-text,#ece6df)}
 .tux-row-click{cursor:pointer}
 .tux-row-click:hover{background:var(--studio-row-selected,#221d19)}
 .tux-list-row{transition:background-color .12s ease-out,box-shadow .12s ease-out}

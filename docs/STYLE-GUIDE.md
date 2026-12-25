@@ -133,7 +133,7 @@ carries over; Graphite is what an app draws when nothing is saved.
 | id | Label | Scheme | Character | Where its palette comes from |
 |---|---|---|---|---|
 | `graphite` | Graphite | dark | The softer dark; **the default** | Studio's Graphite, verbatim |
-| `dark` | Oxide | dark | The original warm dark | The library's own fallbacks (unchanged) |
+| `dark` | Oxide | dark | The original warm dark | The library's own fallbacks |
 | `light` | Paper | light | Daylight | Studio's light palette, verbatim |
 | `linen` | Linen | light | Cream paper, ink blue | Classic's Linen (see note) |
 | `slate` | Slate | dark | Clean professional, steel accent | Classic, derived |
@@ -165,9 +165,34 @@ this rule and written out:
 - `text` = text-primary; `textBody` = text-secondary; `textMuted` =
   text-body; `textFaint` = text-muted, lightened until 4.5:1 on `card`;
   `textQuiet` = text-subdued, lightened until 3.6:1; `textDim` = text-disabled
+- Then (0.24.0) `textQuiet` and `textFaint` are moved in HSL lightness
+  (hue and saturation kept; lighter in a dark theme, darker in a light
+  one) by the smallest step (0.1%) that gives 4.5:1 on every surface that
+  carries text: `ground`, `header`, `panel`, `card`, `selected`,
+  `segment`, `rowSelected`, `inspector`, `track`, `paneFocus`,
+  `activeSurface` and `waitingSurface`. Where they differ, `textFaint` is
+  then moved on until it is at least 1.1 times `textQuiet`'s contrast on
+  `card`, so the ladder stays visible: `text` > `textMuted` > `textFaint`
+  ≥ `textQuiet` > `textDim`. `codeComment` follows `textFaint`.
 - `accent` = accent; `link` = accent-bright; `notice` = accent-glow;
   `ink` = base; `accentLine` = 40% base→accent
 - `splitter` = border-subtle, lightened until 3:1 on `selected`
+
+**Code and diff colours** (0.24.0, every theme). Each code colour starts
+from a seed and is moved toward white (dark themes) or black (light
+themes) in 2% steps until it is at least 4.5:1 on `ground`, `panel` and
+`card`:
+
+- `codeKeyword` from `link`; `codeString` from `series[2]` (aqua);
+  `codeNumber` from `series[3]` (yellow); `codeName` (functions,
+  properties) from `series[0]` (blue); `codeComment` = `textFaint`
+- `diffAdded` = `card` mixed with `success`, `diffRemoved` = `card` mixed
+  with `danger`: the largest share up to 20% (14% in light themes) at which
+  `text` is at least 7:1, `textFaint` 4.5:1, and the state colour (the +
+  and − marks) 3:1 on the result
+
+They are optional in `StudioPalette`, so a palette written before 0.24.0
+still compiles; such a palette draws Oxide's values for them.
 
 `src/theme/themes.test.ts` holds every theme to the floors below, so a
 new or edited theme that misses one fails the build.
@@ -206,8 +231,8 @@ set draws Oxide exactly as before. The core tokens, per theme:
 | line | `--studio-line` | `#3c3d44` | `#2a2622` | `#c5ced8` | `#d6cab5` | `#2c3542` | `#2d2745` | `#1a363b` | `#3a2e14` | `#1e3a22` | `#4a2228` |
 | text | `--studio-text` | `#f1ece6` | `#ece6df` | `#1c232c` | `#1f2433` | `#f2f5f8` | `#f3f0ff` | `#e8fbfb` | `#ffe7a3` | `#d8ffd0` | `#f6eee8` |
 | textMuted | `--studio-text-muted` | `#d3ccc4` | `#c9c0b6` | `#3f4853` | `#3b4152` | `#c5ced8` | `#c4bce0` | `#a9cfd0` | `#c9a85c` | `#8fbf86` | `#cbb8b0` |
-| textFaint | `--studio-text-faint` | `#b8b1a9` | `#a39a90` | `#56606b` | `#575c6b` | `#8b97a6` | `#9c93bd` | `#7fa9ab` | `#a08040` | `#6a9a62` | `#a08078` |
-| textQuiet | `--studio-text-quiet` | `#aaa39b` | `#8a8178` | `#56606b` | `#575c6b` | `#6e7b8b` | `#776f96` | `#5e8587` | `#856f41` | `#55794f` | `#856b65` |
+| textFaint | `--studio-text-faint` | `#b8b1a9` | `#a39a90` | `#56606b` | `#575c6b` | `#8b97a6` | `#9c93bd` | `#7fa9ab` | `#a88743` | `#6a9a62` | `#a3857d` |
+| textQuiet | `--studio-text-quiet` | `#aba59d` | `#938b82` | `#56606b` | `#575c6b` | `#838f9d` | `#8c86a7` | `#699597` | `#9a814b` | `#648f5d` | `#997e78` |
 | accent | `--studio-accent` | `#e8743b` | `#e8743b` | `#b3470f` | `#2b4f9e` | `#7aa2c7` | `#b18cff` | `#2fd6c3` | `#ffb000` | `#3dcc6e` | `#e23b3b` |
 | link | `--studio-link` | `#f2a679` | `#f0a070` | `#a8410c` | `#2b4f9e` | `#b7d0e6` | `#d2b8ff` | `#7ff0e2` | `#ffc44d` | `#7dff9a` | `#ff8a7a` |
 | ink | `--studio-ink` | `#160d07` | `#160d07` | `#ffffff` | `#ffffff` | `#0e1116` | `#100e1a` | `#071214` | `#0c0a06` | `#050805` | `#12080a` |
@@ -217,7 +242,8 @@ set draws Oxide exactly as before. The core tokens, per theme:
 | info | `--studio-info` | `#7cb2df` | `#6ea8d9` | `#2563a8` | `#2563a8` | `#7cb2df` | `#7cb2df` | `#7cb2df` | `#7cb2df` | `#7cb2df` | `#7cb2df` |
 | scheme | `color-scheme` | dark | dark | light | light | dark | dark | dark | dark | dark | dark |
 
-The full set (also `segment`, `textBody`, `textDim`, `accentLine`,
+The full set (also `codeKeyword`, `codeString`, `codeNumber`, `codeName`,
+`codeComment`, `diffAdded`, `diffRemoved`, `segment`, `textBody`, `textDim`, `accentLine`,
 `personInk`, `notice`, `inspector`, `terminal`, `dashed`, `track`,
 `waitingSurface`, `rowSelected`, `rule`, `threadRule`, `activeSurface`,
 `splitter`, `waiting`, `chip`, `paneFocus`, `grip`, `job.*`, `series[0..7]`)
@@ -241,7 +267,7 @@ What each role is for:
 | `text` | Titles and values |
 | `textMuted` | Body text, menu items at rest |
 | `textFaint` | Secondary text, captions, inactive tabs |
-| `textQuiet` | Column headers, group labels, field captions (3:1 floor, not for sentences) |
+| `textQuiet` | Column headers, group labels, status-bar labels, field captions (4.5:1 floor: it is 11-12 px text; not for sentences) |
 | `accent` | The one thing marked: active item bar, primary button, focus ring, active window |
 | `link` | Links in text |
 | `ink` | Text on an `accent` fill |
@@ -251,7 +277,19 @@ What each role is for:
 Tested for every theme on `ground`, `panel` and `card`:
 
 - `text` ≥ 7:1; `textMuted` and `textFaint` ≥ 4.5:1 (body text)
-- `textQuiet` ≥ 3:1 on `panel` (labels only)
+- `textMuted`, `textFaint` and `textQuiet` ≥ 4.5:1 on every surface that
+  carries text (`ground`, `header`, `panel`, `card`, `selected`, `segment`,
+  `rowSelected`, `inspector`, `track`, `paneFocus`, `activeSurface`,
+  `waitingSurface`). Until 0.24.0 the guide gave `textQuiet` a 3:1 floor
+  on `panel` only; that was wrong, as the library draws 11-12 px text in
+  it (group labels, status-bar labels, field captions).
+- `textDim` has no text floor: it is for marks (an inactive chevron), not
+  for words. No part draws text in it (`ThreadRow.contrast.test.tsx`
+  checks the sources); the thread position in `ThreadRow` is `textQuiet`
+  since 0.24.0.
+- `chip` is not a surface for quiet or faint text: `textQuiet` and
+  `textFaint` go as low as 3.71:1 on it (BBS). Text on a chip is `text`
+  or `textMuted` (at least 6.1:1).
 - `accent` and every state colour ≥ 3:1 (marks, dots, focus rings)
 - `ink` on `accent` ≥ 4.5:1; `splitter` on `selected` ≥ 3:1
 
@@ -365,7 +403,7 @@ float over other content:
 | 3 | `0 16px 40px rgba(0,0,0,.45)` + hairline | The active window, the side-menu drawer, dialogs |
 
 z-order: content 0, windows 10+ (one step per window, raised on touch),
-top bar 20, drawer scrim 25, drawer 30, menus 40, dialogs 50.
+top bar 20, drawer scrim 25, drawer 30, menus 40, dialogs 50, toasts 60.
 
 ## Iconography
 
@@ -481,6 +519,152 @@ phone when it is that narrow.
 | `ListGroup` | `row` (ListRow props), `count`, `open`, `onToggle`, `noun` (the word after the count), `toggleLabel` (the count button's accessible name), `label` (the group list's accessible name), `gap` (8), `children` (the group's rows). `GroupToggle`: `count`, `open`, `onToggle`, `noun`, `ariaLabel`, `controls` |
 | `EmptyState` | `title`, `description`, `icon`, `action`, `plain` (no outline), `padding` |
 | `TerminalTable` | (existing props) plus `look` ('terminal'\|'studio'), `framed` (true), `activeKey`; a column's `mono`. `dense` defaults to true for the terminal look, false for the studio look. `renderDetails` and `expandedKeys` make rows open in place (see below); `rowId` names each `<tr>` for a deep link |
+| `OrganizationSwitcher` | `current`, `organizations` (names or `{ id, label, hint }`), `onChoose(id)`, `action { label, onClick }`, `pending`, `filterAt`, `size` ('default'\|'large'), `narrow`, `label` ('Organization') |
+| `ToastProvider` | `max` (4), `duration` (5000 ms), `placement` ('bottom-end'\|'bottom-start'\|'top-end'\|'top-start'), `label` ('Notifications'), `hotkey` ('F8'; null for none), `zIndex` (60). `useToast()` → `{ show({ id, tone, title, description, action, duration, toneLabel }), dismiss(id), clear(), toasts }` |
+| `SchemaForm` | `schema`, `value`, `onChange(value)`, `onSubmit(value)`, `errors` ([{ path, message \| error }]), `errorBase`, `fields` (by JSON Pointer, `*` for a list index: `{ label, description, placeholder, widget: input\|textarea\|password\|hidden, render }`), `readOnly`, `id`, `label`, `submitLabel`, `showErrors`, `onSchemaError` |
+| `CodeEditor` (`/code-editor`) | `value`, `onChange(text)`, `language` ('cel'\|'lua'\|'json'\|'text'), `label`, `readOnly`, `problems` ([{ message, severity, from, to, line, column, endLine, endColumn, path, source }]), `showProblems` (true), `lineNumbers` (true), `wrap`, `height`, `minHeight` ('120px'), `maxHeight` ('480px'), `placeholder`, `tabSize` (2; 4 for Lua), `autoFocus`, `onBlur`, `describedBy`, `extensions` |
+| `TextDiff` | `before`, `after`, `view` ('unified'\|'split'), `onViewChange` (draws the switch), `beforeLabel`, `afterLabel`, `context` (3), `wrap` (true), `maxLines` (20000), `label` ('Changes') |
+| `FileTree` | `items` ([{ id, parent, label, folder, icon, meta, disabled }]), `label`, `selected`, `onSelect(id, item)`, `onActivate(id, item)`, `expanded` / `defaultExpanded` / `onExpandedChange`, `selectionFollowsFocus`, `compare`, `emptyText`, `dense` |
+
+Changes in 0.24.0: the parts the Alethic studio needs beside the shell
+(RFC-0008 §3.4, W1), three changes to existing form controls, and lighter
+quiet text in eight themes.
+
+- **`textQuiet` (and `textFaint` in two themes) is lighter**, so 11-12 px
+  labels (side-menu group labels, status-bar labels and counts, headings
+  and field captions) read at 4.5:1 on every surface that carries text.
+  Axe in Chromium measured 3.82-4.34:1 before in slate, dusk, tide, bbs,
+  phosphor and october; graphite and Oxide were under 4.5:1 on
+  `selected`. Hue is kept; Paper and Linen do not change. The Oxide value
+  is also the library fallback (`var(--studio-text-quiet, #938b82)`), so a
+  host with no theme set sees it too. The thread position in `ThreadRow`
+  moves from `textDim` (as low as 1.94:1) to `textQuiet`. "Lowest" is the
+  lowest ratio over those surfaces:
+
+| Theme | Token | Before | 0.24.0 | Before: lowest | 0.24.0: lowest |
+|---|---|---|---|---|---|
+| Graphite (`graphite`) | `textQuiet` | `#aaa39b` | `#aba59d` | 4.41:1 on `selected` | 4.50:1 on `selected` |
+| Oxide (`dark`) | `textQuiet` | `#8a8178` | `#938b82` | 3.96:1 on `selected` | 4.51:1 on `selected` |
+| Slate (`slate`) | `textQuiet` | `#6e7b8b` | `#838f9d` | 3.43:1 on `selected` | 4.50:1 on `selected` |
+| Dusk (`dusk`) | `textQuiet` | `#776f96` | `#8c86a7` | 3.36:1 on `selected` | 4.54:1 on `selected` |
+| Tide (`tide`) | `textQuiet` | `#5e8587` | `#699597` | 3.69:1 on `selected` | 4.52:1 on `selected` |
+| BBS (`bbs`) | `textQuiet` | `#856f41` | `#9a814b` | 3.49:1 on `activeSurface` | 4.51:1 on `activeSurface` |
+| BBS (`bbs`) | `textFaint` | `#a08040` | `#a88743` | 4.54:1 on `activeSurface` | 4.99:1 on `activeSurface` |
+| Phosphor (`phosphor`) | `textQuiet` | `#55794f` | `#648f5d` | 3.41:1 on `selected` | 4.53:1 on `selected` |
+| Red October (`october`) | `textQuiet` | `#856b65` | `#997e78` | 3.45:1 on `selected` | 4.51:1 on `selected` |
+| Red October (`october`) | `textFaint` | `#a08078` | `#a3857d` | 4.71:1 on `selected` | 4.99:1 on `selected` |
+
+- `TerminalButton` takes `type` ('button', 'submit' or 'reset'), default
+  **'button'**, and `form` (the id of a form it is outside). Before, it had
+  no type, so inside a form it was the browser's default, submit: a press
+  on any TerminalButton in a form sent the form. **Upgrade**: a page that
+  relied on that gives its send button `type="submit"`. (StateFS's UI has
+  no `<form>` with a TerminalButton in it, so nothing there changes.)
+  Another type value counts as 'button'.
+- `TerminalInput` and `TerminalSelect` take `id`, `name`, `required`,
+  `aria-label`, `aria-labelledby`, `aria-describedby` and `aria-invalid`,
+  and pass them to the native element, so a label (`htmlFor`), the help
+  and the problem name the field (WCAG 1.3.1, 3.3.1). `aria-invalid`
+  false is left out. Without them the controls are as before.
+
+- New `ToastProvider` and `useToast()`: a toast queue for something that
+  has happened ("Saved", "The run failed"). A toast never asks a question;
+  a decision is a dialog. Each toast is a dot and a word for its tone (Note,
+  Done, Warning, Error; none for neutral), a title, and an optional
+  description and one action. Info, success and neutral toasts are read
+  from a polite live region (`role=status`), warning and danger from an
+  assertive one (`role=alert`); both regions are on the page before the
+  first toast. A toast closes after its duration; the time stops while the
+  pointer is over the stack or focus is in it (WCAG 2.2.1). A danger toast
+  and a toast with an action stay until closed. A toast with the id of one
+  on screen replaces it. F8 moves focus to the newest toast; Escape closes
+  it, and focus goes to the next toast, else back to where it was before.
+  A duration over 2^31 - 1 ms counts as that (about 24.8 days). Toasts sit over dialogs (z 60). `useToast()` throws outside the
+  provider, and `show` throws for an unknown tone.
+- New `SchemaForm`, with `compileSchema`, `validateSchemaValue`,
+  `schemaInitialValue`, `toPointer` and `SchemaError`: a form from a JSON
+  Schema. The subset is the one the Alethic API uses (`api.yaml` and the
+  configuration schema of each processor kind): objects with `properties`
+  and `required`; strings with `enum`, `const`, `pattern`, `minLength`,
+  `maxLength` and `format`; integers and numbers with `minimum` and
+  `maximum`; booleans; lists with `items`, `minItems` and `maxItems`;
+  `enum` and `const` on strings, numbers and booleans;
+  local `$ref`; `allOf` (merged so every rule holds: the stricter limit,
+  the values both lists permit, required and properties joined; two
+  different types, patterns or formats are refused); `oneOf` of objects
+  told apart by one required property with one value (found without the
+  OpenAPI `discriminator`, which the engine drops), with the rules beside
+  the `oneOf` applied to each variant. Anything else (`anyOf`, `not`, `if`,
+  a remote `$ref`, a `$ref` cycle, a type list, a map, `enum` or `const` on
+  an object or a list, a property named `__proto__`) is refused: the form
+  says why and draws no field. No rule is dropped. Each field has
+  its label (the title, else the name in words), its description and its
+  problem tied by `aria-describedby`; a problem sets `aria-invalid`. A
+  problem shows after the field loses focus or after a submit; a problem
+  from the server shows at once, at its JSON Pointer (the API path form
+  `processors[2].settings.model` is read too, with `errorBase` taken off).
+  A problem at a path that is not a field, and a server problem outside
+  `errorBase`, go in a list at the top. A required checkbox with no default
+  is false, not missing. An
+  optional field left empty is taken out of the value, so the server
+  applies its default; the default shows as the placeholder and in the
+  help. Put the form in a dialog; its accept button takes `form={id}`.
+- New `CodeEditor`, from the entry
+  `@quantumwake/terminal-ux-components/code-editor`: CodeMirror 6, bundled
+  (no CDN), in the theme's colours. Languages: CEL (a small tokenizer
+  here: keywords, literals, numbers, strings, comments, operators, a name
+  before `(` as a function), Lua, JSON and plain text; an unknown language
+  throws a `RangeError` (`isCodeLanguage` checks data first). Problems are
+  placed by offsets, by line and column (1-based), or in JSON by a JSON
+  Pointer (`jsonPointerRange`; a missing place goes to its nearest
+  parent). They are underlined in the text, shown on hover, and listed
+  under the editor as a dot, a word, `line:column` and the message; each
+  item is a button that selects the problem in the text. The editor is
+  `aria-invalid` while it has an error and names the list in
+  `aria-describedby`. Tab is not taken (no keyboard trap); Mod-] and Mod-[
+  indent. A read-only editor stays a tab stop. A new `value` from the page
+  is not in the undo history. Columns count UTF-16 code units. Line numbers
+  are `textFaint` (4.5:1 on `panel`, `card` and the diff surfaces in every
+  theme). The CodeMirror packages are optional peer dependencies, with the
+  lower bounds of `terminal-ux-dashboard-components`' lock file: a page
+  that uses `/code-editor` installs them, and the app has one copy of
+  `@codemirror/state`. A page that does not use it installs nothing more.
+- New `TextDiff`, with `diffLines`: two versions of a text, unified or side
+  by side. Each changed line is a sign and a word for screen readers
+  (Added, Removed) on `diffAdded` or `diffRemoved`. Runs of unchanged lines
+  longer than twice `context` fold to a button. The texts are text nodes,
+  never HTML. Past 2000 changed lines the middle is shown as one block out
+  and one block in, and the summary says so; texts over `maxLines` (lines
+  ended by CRLF, LF or CR alone) are not compared, and the component says
+  so. Texts that differ only in line endings say "Only line endings
+  changed". Opening a fold puts focus on its first line; the diff area is a
+  tab stop, so the keyboard can scroll it. Line numbers are `textFaint`
+  (before: `textQuiet`, 4.24:1 on `diffRemoved` in graphite).
+  `TextDiff.contrast.test.tsx` reads each piece of text TextDiff renders,
+  with its colour and the surface under it, in every theme and both views:
+  text at least 4.5:1, the + and − marks at least 3:1. Axe in Chromium on
+  the same render finds no contrast problem in any theme.
+- New `FileTree`, with `pathsToTreeItems`: files and folders as the
+  WAI-ARIA tree pattern on `groupTree` and `flattenTree`. Each row is a
+  `treeitem` with `aria-level`, `aria-setsize`, `aria-posinset`, and
+  `aria-expanded` on a folder; one row is the tab stop. Keys: Up, Down,
+  Right (open, then go in), Left (close, then go up), Home, End, Enter
+  (open a file: `onActivate`; a folder: open or close), Space (select),
+  `*` (open every folder beside), and a letter (the next item that starts
+  with it). Folders first, then by label with numbers in order. A selected
+  item inside closed folders opens them.
+- New `OrganizationSwitcher`: the chip and menu that `TopMenu` draws, as
+  its own part, so a page can place it alone. `pending` makes the chip say
+  "Switching…" with `aria-busy`, and it does not open, so a second switch
+  cannot start; a switch that starts while the menu has focus closes it
+  and puts focus on the chip. `filterAt` puts a find field at the top of
+  the menu from that many organizations; every word must match the label
+  or the hint; Down goes from the field to the first, Up to the last. `TopMenu` passes them as
+  `organizationPending` and `organizationFilterAt`. Without them the chip
+  and menu are as before.
+- New tokens `codeKeyword`, `codeString`, `codeNumber`, `codeName`,
+  `codeComment`, `diffAdded`, `diffRemoved` in every theme (see "Deriving"
+  above); `themes.test.ts` holds them to their floors.
 
 Changes in 0.23.0: a quiet danger button, and a confirmation that says the
 action.
@@ -697,6 +881,9 @@ Panel stays the board card and ContentPanel is the page region.
 | A ninth series → "Other" | Generate a new hue |
 | `try { localStorage… } catch {}` | Assume storage exists |
 | Stack settings one per row: `TerminalToggle` with `label` and `description`, switches in one column | Wrap toggles side by side, or put their help in a span with its own indent |
+| A toast for what happened ("Saved"); a dialog for a decision | A toast with "Are you sure?", or an error toast that closes by itself |
+| `SchemaForm` refuses a schema it cannot show | Drop a rule the form does not know and draw the rest |
+| Code in `CodeEditor`, a version change in `TextDiff` | A `<textarea>` for code, or a diff built from HTML strings |
 
 ## Seeing it
 

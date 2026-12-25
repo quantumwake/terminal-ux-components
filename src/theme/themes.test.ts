@@ -61,9 +61,64 @@ describe('THEMES', () => {
         }
         // The filled danger button brightens as a whole under the pointer (its words too).
         expect(contrast(brighter(s.ground, 1.08), brighter(s.danger, 1.08))).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(s.textQuiet, s.panel)).toBeGreaterThanOrEqual(3);
         expect(contrast(s.ink, s.accent)).toBeGreaterThanOrEqual(4.5);
         expect(contrast(s.splitter, s.selected)).toBeGreaterThanOrEqual(3);
+    });
+
+    it.each(THEMES.map((t) => [t.id, t] as const))('%s: code colours read as text, and text reads on a diff line', (_id, t) => {
+        const s = t.studio;
+        for (const surface of [s.ground, s.panel, s.card]) {
+            for (const code of [s.codeKeyword, s.codeString, s.codeNumber, s.codeName, s.codeComment]) expect(contrast(code!, surface)).toBeGreaterThanOrEqual(4.5);
+        }
+        for (const [line, mark] of [[s.diffAdded!, s.success], [s.diffRemoved!, s.danger]]) {
+            expect(contrast(s.text, line)).toBeGreaterThanOrEqual(7);
+            expect(contrast(s.textFaint, line)).toBeGreaterThanOrEqual(4.5);
+            // The + and − marks are drawn in the state colour.
+            expect(contrast(mark, line)).toBeGreaterThanOrEqual(3);
+            expect(line).not.toBe(s.card);
+        }
+    });
+
+    // Line numbers (TextDiff, the CodeEditor gutter) are text a person reads:
+    // they use textFaint, which reads at 4.5:1 on every surface they sit on.
+    // textQuiet does not (2.78:1 on a dusk diff line).
+    it.each(THEMES.map((t) => [t.id, t] as const))('%s: line numbers read on the gutter, the table and a diff line', (_id, t) => {
+        const s = t.studio;
+        for (const surface of [s.panel, s.card, s.diffAdded!, s.diffRemoved!]) expect(contrast(s.textFaint, surface)).toBeGreaterThanOrEqual(4.5);
+    });
+
+    // The surfaces the library draws text on: the page, the header and status
+    // bar, panels and menus, cards, the inspector, a hovered or picked row or
+    // segment, a track, a focused pane, an active or waiting row. Quiet and
+    // faint text is 11-12 px (group labels, status-bar labels, field
+    // captions): 4.5:1 on each, the floor for small text (WCAG 1.4.3). The
+    // review of 0.24.0 measured 3.82-4.34:1 in Chromium for textQuiet in
+    // slate, dusk, tide, bbs, phosphor and october.
+    const TEXT_SURFACES = ['ground', 'header', 'panel', 'card', 'selected', 'segment', 'rowSelected', 'inspector', 'track', 'paneFocus', 'activeSurface', 'waitingSurface'] as const;
+
+    it.each(THEMES.map((t) => [t.id, t] as const))('%s: faint and quiet text reads at 4.5:1 on every surface that carries text', (_id, t) => {
+        const s = t.studio;
+        const low: string[] = [];
+        for (const token of ['textMuted', 'textFaint', 'textQuiet'] as const) {
+            for (const surface of TEXT_SURFACES) {
+                const r = contrast(s[token], s[surface]);
+                if (r < 4.5) low.push(`${token} ${s[token]} on ${surface} ${s[surface]}: ${r.toFixed(2)}`);
+            }
+        }
+        expect(low).toEqual([]);
+    });
+
+    it.each(THEMES.map((t) => [t.id, t] as const))('%s: the text ladder keeps its order (text > muted > faint >= quiet > dim)', (_id, t) => {
+        const s = t.studio;
+        const on = (c: string) => contrast(c, s.card);
+        expect(on(s.text)).toBeGreaterThan(on(s.textMuted));
+        expect(on(s.textMuted)).toBeGreaterThan(on(s.textFaint));
+        expect(on(s.textQuiet)).toBeGreaterThan(on(s.textDim));
+        // Faint and quiet are one colour in the light themes; where they
+        // differ, faint stands a visible step (10%) above quiet.
+        if (s.textFaint !== s.textQuiet) expect(on(s.textFaint)).toBeGreaterThanOrEqual(1.1 * on(s.textQuiet));
+        // codeComment is textFaint (see "Deriving" in the style guide).
+        expect(s.codeComment).toBe(s.textFaint);
     });
 
     it('climbs the ladder: each step is a different surface from the one under it', () => {

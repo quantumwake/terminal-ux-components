@@ -15,6 +15,8 @@ const PATHS: Record<string, string> = {
     restore: 'M8 8h11v11H8zM5 16V5h11',
     close: 'M6 6l12 12M18 6L6 18',
     check: 'M5 12l5 5 9-10',
+    folder: 'M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z',
+    file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6',
 };
 
 export type ShellIconName = keyof typeof PATHS;

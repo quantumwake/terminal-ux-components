@@ -68,6 +68,7 @@ export type { TerminalLabelProps } from './components/TerminalLabel';
 
 export { TerminalInput } from './components/TerminalInput';
 export type { TerminalInputProps } from './components/TerminalInput';
+export type { NativeFieldProps } from './components/nativeField';
 
 export { TerminalCheckbox } from './components/TerminalCheckbox';
 export type { TerminalCheckboxProps, TerminalCheckboxChangeEvent } from './components/TerminalCheckbox';
@@ -223,3 +224,19 @@ export { PresenceList } from './components/PresenceList';
 export type { PresenceListProps, PresenceHere, PresenceRecent, PresenceState } from './components/PresenceList';
 export { GateList, gateKinds } from './components/GateList';
 export type { GateListProps, GateRow, GateAction, GateKind } from './components/GateList';
+
+// Alethic studio W1 (0.24.0)
+export { ToastProvider, useToast } from './components/Toast';
+export type { ToastProviderProps, ToastOptions, ToastEntry, ToastApi, ToastTone, ToastPlacement } from './components/Toast';
+export { SchemaForm, fieldId as schemaFieldId, words as schemaLabel } from './components/SchemaForm';
+export type { SchemaFormProps, SchemaFormError, SchemaFieldOptions, SchemaFieldRenderProps } from './components/SchemaForm';
+export { compileSchema, validateValue as validateSchemaValue, initialValue as schemaInitialValue, toPointer, escapePointer, valueAt, SchemaError } from './components/jsonSchema';
+export type { JsonSchema, SchemaNode, ObjectNode as SchemaObjectNode, StringNode as SchemaStringNode, NumberNode as SchemaNumberNode, BooleanNode as SchemaBooleanNode, ArrayNode as SchemaArrayNode, OneOfNode as SchemaOneOfNode, FieldError as SchemaFieldError } from './components/jsonSchema';
+export { TextDiff } from './components/TextDiff';
+export type { TextDiffProps, TextDiffView } from './components/TextDiff';
+export { diffLines, splitLines } from './components/diffLines';
+export type { DiffLine, DiffKind, DiffResult, DiffOptions } from './components/diffLines';
+export { FileTree, pathsToTreeItems, compareFiles } from './components/FileTree';
+export type { FileTreeProps, FileTreeItem } from './components/FileTree';
+export { OrganizationSwitcher } from './components/OrganizationSwitcher';
+export type { OrganizationSwitcherProps } from './components/OrganizationSwitcher';

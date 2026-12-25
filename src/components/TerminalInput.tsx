@@ -1,12 +1,13 @@
 import React, { ChangeEvent, KeyboardEvent, FocusEvent, ReactNode } from 'react';
 import { useTheme } from '../theme';
+import { nativeFieldProps } from './nativeField';
+import type { NativeFieldProps } from './nativeField';
 
-export interface TerminalInputProps {
+export interface TerminalInputProps extends NativeFieldProps {
     variant?: 'primary' | 'secondary' | 'danger' | 'success' | 'warning' | 'info' | 'ghost';
     size?: 'small' | 'default' | 'large';
     disabled?: boolean;
     type?: string;
-    name?: string;
     value?: string;
     onChange?: (e: ChangeEvent<HTMLInputElement>) => void;
     onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void;
@@ -17,21 +18,21 @@ export interface TerminalInputProps {
     className?: string;
 }
 
-export const TerminalInput: React.FC<TerminalInputProps> = ({
-    variant = 'primary',
-    size = 'default',
-    disabled = false,
-    type = 'text',
-    name,
-    value,
-    onChange,
-    onKeyDown,
-    onFocus,
-    onBlur,
-    placeholder = '',
-    icon,
-    className = '',
-}) => {
+export const TerminalInput: React.FC<TerminalInputProps> = (props) => {
+    const {
+        variant = 'primary',
+        size = 'default',
+        disabled = false,
+        type = 'text',
+        value,
+        onChange,
+        onKeyDown,
+        onFocus,
+        onBlur,
+        placeholder = '',
+        icon,
+        className = '',
+    } = props;
     const theme = useTheme();
 
     const variants: Record<string, string> = {
@@ -72,7 +73,7 @@ export const TerminalInput: React.FC<TerminalInputProps> = ({
             <input
                 type={type}
                 autoComplete={type === 'password' ? 'on' : 'off'}
-                name={name}
+                {...nativeFieldProps(props)}
                 value={value}
                 onChange={onChange}
                 onKeyDown={onKeyDown}

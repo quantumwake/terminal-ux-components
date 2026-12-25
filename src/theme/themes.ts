@@ -80,12 +80,13 @@ const graphite: ThemeDefinition = {
     swatch: ['#1e1f22', '#e8743b'],
     studio: {
         ground: '#1e1f22', header: '#232428', panel: '#25262a', card: '#2b2c31', selected: '#3b3c42', segment: '#3b3c42', line: '#3c3d44',
-        text: '#f1ece6', textMuted: '#d3ccc4', textFaint: '#b8b1a9', textQuiet: '#aaa39b', textBody: '#e8e2db', textDim: '#9a948c',
+        text: '#f1ece6', textMuted: '#d3ccc4', textFaint: '#b8b1a9', textQuiet: '#aba59d', textBody: '#e8e2db', textDim: '#9a948c',
         accent: '#e8743b', accentLine: '#7a4528', ink: '#160d07', personInk: '#0d1a0c', notice: '#f3d2b0', link: '#f2a679',
         inspector: '#222327', terminal: '#191a1d', dashed: '#4d4e55', track: '#28292d', waitingSurface: '#2c2824', rowSelected: '#323338',
         rule: '#313237', threadRule: '#2d2e33', activeSurface: '#302a25', splitter: '#8a8b93', waiting: '#f2cf4a',
         chip: '#3d2c20', paneFocus: '#2c2d32', grip: '#74757d', ...darkStates,
         job: { coordinator: '#f2b35b', builder: '#e8743b', reviewer: '#7cb2df', security: '#cfa6de', person: '#a6d8a2' },
+        codeKeyword: '#f2a679', codeString: '#2ba67b', codeNumber: '#c98500', codeName: '#5195e8', codeComment: '#b8b1a9', diffAdded: '#324a43', diffRemoved: '#52383a',
         series: SERIES_DARK,
     },
     midnight: {
@@ -124,6 +125,7 @@ const paper: ThemeDefinition = {
         rule: '#d4dbe3', threadRule: '#dce2e9', activeSurface: '#fcf0e8', splitter: '#77808b', waiting: '#8a6d00',
         chip: '#fbe6d8', paneFocus: '#e4ebf2', grip: '#9aa3ad', ...lightStates,
         job: lightJob('#b3470f'),
+        codeKeyword: '#a8410c', codeString: '#127753', codeNumber: '#8e6100', codeName: '#256abc', codeComment: '#56606b', diffAdded: '#e2ece3', diffRemoved: '#f6e3e1',
         series: SERIES_LIGHT,
     },
     midnight: {
@@ -147,6 +149,7 @@ const linen: ThemeDefinition = {
         rule: '#e0d6c4', threadRule: '#e6ddcc', activeSurface: '#eef0f5', splitter: '#7a7466', waiting: '#8a6d00',
         chip: '#dfe5f3', paneFocus: '#f3ede1', grip: '#a19f9c', ...lightStates,
         job: lightJob('#2b4f9e'),
+        codeKeyword: '#2b4f9e', codeString: '#127753', codeNumber: '#8e6100', codeName: '#256abc', codeComment: '#575c6b', diffAdded: '#e2ebdd', diffRemoved: '#f6e1db',
         series: SERIES_LIGHT,
     },
     midnight: {
@@ -168,12 +171,13 @@ const slate: ThemeDefinition = {
     swatch: ['#161b22', '#7aa2c7'],
     studio: {
         ground: '#0e1116', header: '#14181e', panel: '#161b22', card: '#1a2029', selected: '#212834', segment: '#212834', line: '#2c3542',
-        text: '#f2f5f8', textMuted: '#c5ced8', textFaint: '#8b97a6', textQuiet: '#6e7b8b', textBody: '#e4e9ef', textDim: '#556070',
+        text: '#f2f5f8', textMuted: '#c5ced8', textFaint: '#8b97a6', textQuiet: '#838f9d', textBody: '#e4e9ef', textDim: '#556070',
         accent: '#7aa2c7', accentLine: '#394b5d', ink: '#0e1116', personInk: '#0e1116', notice: '#d5e4f0', link: '#b7d0e6',
         inspector: '#12161c', terminal: '#0a0d12', dashed: '#3a4454', track: '#191f28', waitingSurface: '#1b222a', rowSelected: '#1e2630',
         rule: '#212832', threadRule: '#1e242d', activeSurface: '#1d242e', splitter: '#69717d', waiting: '#f2cf4a',
         chip: '#26313c', paneFocus: '#1b212b', grip: '#4a5362', ...darkStates,
         job: darkJob('#7aa2c7'),
+        codeKeyword: '#b7d0e6', codeString: '#199e70', codeNumber: '#c98500', codeName: '#3d89e6', codeComment: '#8b97a6', diffAdded: '#203234', diffRemoved: '#3a2b31',
         series: SERIES_DARK,
     },
     midnight: {
@@ -191,12 +195,13 @@ const dusk: ThemeDefinition = {
     swatch: ['#171425', '#b18cff'],
     studio: {
         ground: '#100e1a', header: '#151222', panel: '#171425', card: '#1c182c', selected: '#242039', segment: '#242039', line: '#2d2745',
-        text: '#f3f0ff', textMuted: '#c4bce0', textFaint: '#9c93bd', textQuiet: '#776f96', textBody: '#e2dcf7', textDim: '#5a5378',
+        text: '#f3f0ff', textMuted: '#c4bce0', textFaint: '#9c93bd', textQuiet: '#8c86a7', textBody: '#e2dcf7', textDim: '#5a5378',
         accent: '#b18cff', accentLine: '#504076', ink: '#100e1a', personInk: '#100e1a', notice: '#f0a6ca', link: '#d2b8ff',
         inspector: '#141120', terminal: '#0b0913', dashed: '#3a3358', track: '#1b182b', waitingSurface: '#1f1a30', rowSelected: '#221d35',
         rule: '#221e35', threadRule: '#1f1b30', activeSurface: '#221c34', splitter: '#716c87', waiting: '#f2cf4a',
         chip: '#302748', paneFocus: '#1d1a2f', grip: '#524b6c', ...darkStates,
         job: darkJob('#b18cff'),
+        codeKeyword: '#d2b8ff', codeString: '#199e70', codeNumber: '#c98500', codeName: '#3987e5', codeComment: '#9c93bd', diffAdded: '#24333b', diffRemoved: '#462836',
         series: SERIES_DARK,
     },
     midnight: {
@@ -214,12 +219,13 @@ const tide: ThemeDefinition = {
     swatch: ['#0c1b1e', '#2fd6c3'],
     studio: {
         ground: '#071214', header: '#0b181b', panel: '#0c1b1e', card: '#0f2024', selected: '#152a2f', segment: '#152a2f', line: '#1a363b',
-        text: '#e8fbfb', textMuted: '#a9cfd0', textFaint: '#7fa9ab', textQuiet: '#5e8587', textBody: '#d0eeee', textDim: '#45656a',
+        text: '#e8fbfb', textMuted: '#a9cfd0', textFaint: '#7fa9ab', textQuiet: '#699597', textBody: '#d0eeee', textDim: '#45656a',
         accent: '#2fd6c3', accentLine: '#17605a', ink: '#071214', personInk: '#071214', notice: '#c2fbf3', link: '#7ff0e2',
         inspector: '#0a1719', terminal: '#040c0d', dashed: '#24464c', track: '#0f2023', waitingSurface: '#0e2426', rowSelected: '#13272b',
         rule: '#13292d', threadRule: '#112428', activeSurface: '#0e282a', splitter: '#5d767b', waiting: '#f2cf4a',
         chip: '#123938', paneFocus: '#102226', grip: '#3a595e', ...darkStates,
         job: darkJob('#2fd6c3'),
+        codeKeyword: '#7ff0e2', codeString: '#199e70', codeNumber: '#c98500', codeName: '#3987e5', codeComment: '#7fa9ab', diffAdded: '#1b3f37', diffRemoved: '#3c2e30',
         series: SERIES_DARK,
     },
     midnight: {
@@ -237,12 +243,13 @@ const bbs: ThemeDefinition = {
     swatch: ['#14110c', '#ffb000'],
     studio: {
         ground: '#0c0a06', header: '#120f0a', panel: '#14110c', card: '#19150e', selected: '#211c12', segment: '#211c12', line: '#3a2e14',
-        text: '#ffe7a3', textMuted: '#c9a85c', textFaint: '#a08040', textQuiet: '#856f41', textBody: '#f0d48a', textDim: '#5c4a24',
+        text: '#ffe7a3', textMuted: '#c9a85c', textFaint: '#a88743', textQuiet: '#9a814b', textBody: '#f0d48a', textDim: '#5c4a24',
         accent: '#ffb000', accentLine: '#6d4c04', ink: '#0c0a06', personInk: '#0c0a06', notice: '#ffe08a', link: '#ffc44d',
         inspector: '#100e09', terminal: '#070605', dashed: '#4a3b1c', track: '#18150e', waitingSurface: '#20190b', rowSelected: '#1e1a11',
         rule: '#272010', threadRule: '#211b0f', activeSurface: '#241c0b', splitter: '#72664e', waiting: '#f2cf4a',
         chip: '#3a2a0a', paneFocus: '#1a170f', grip: '#584b2e', ...darkStates,
         job: darkJob('#ffb000'),
+        codeKeyword: '#ffc44d', codeString: '#199e70', codeNumber: '#c98500', codeName: '#3987e5', codeComment: '#a88743', diffAdded: '#1c1f15', diffRemoved: '#261a13',
         series: SERIES_DARK,
     },
     midnight: {
@@ -260,12 +267,13 @@ const phosphor: ThemeDefinition = {
     swatch: ['#0c120c', '#3dcc6e'],
     studio: {
         ground: '#050805', header: '#0a0f0a', panel: '#0c120c', card: '#101710', selected: '#161f16', segment: '#161f16', line: '#1e3a22',
-        text: '#d8ffd0', textMuted: '#8fbf86', textFaint: '#6a9a62', textQuiet: '#55794f', textBody: '#b6e8ac', textDim: '#3a5436',
+        text: '#d8ffd0', textMuted: '#8fbf86', textFaint: '#6a9a62', textQuiet: '#648f5d', textBody: '#b6e8ac', textDim: '#3a5436',
         accent: '#3dcc6e', accentLine: '#1b562f', ink: '#050805', personInk: '#050805', notice: '#c8ffd0', link: '#7dff9a',
         inspector: '#090d09', terminal: '#030503', dashed: '#2a4a30', track: '#0f160f', waitingSurface: '#0e1b11', rowSelected: '#141c14',
         rule: '#152617', threadRule: '#122014', activeSurface: '#0f1f13', splitter: '#556e59', waiting: '#f2cf4a',
         chip: '#14301c', paneFocus: '#111811', grip: '#37553c', ...darkStates,
         job: darkJob('#3dcc6e'),
+        codeKeyword: '#7dff9a', codeString: '#199e70', codeNumber: '#c98500', codeName: '#3987e5', codeComment: '#6a9a62', diffAdded: '#172c1f', diffRemoved: '#34241d',
         series: SERIES_DARK,
     },
     midnight: {
@@ -283,12 +291,13 @@ const october: ThemeDefinition = {
     swatch: ['#1c0e12', '#e23b3b'],
     studio: {
         ground: '#12080a', header: '#190c10', panel: '#1c0e12', card: '#221216', selected: '#2d161c', segment: '#2d161c', line: '#4a2228',
-        text: '#f6eee8', textMuted: '#cbb8b0', textFaint: '#a08078', textQuiet: '#856b65', textBody: '#eadfd6', textDim: '#5c4642',
+        text: '#f6eee8', textMuted: '#cbb8b0', textFaint: '#a3857d', textQuiet: '#997e78', textBody: '#eadfd6', textDim: '#5c4642',
         accent: '#e23b3b', accentLine: '#651c1e', ink: '#12080a', personInk: '#12080a', notice: '#ffc2b8', link: '#ff8a7a',
         inspector: '#170b0e', terminal: '#0a0506', dashed: '#5c2c34', track: '#211115', waitingSurface: '#261014', rowSelected: '#2a151a',
         rule: '#33181d', threadRule: '#2c151a', activeSurface: '#2a1115', splitter: '#835f65', waiting: '#f2cf4a',
         chip: '#3c1519', paneFocus: '#241317', grip: '#6c4148', ...darkStates,
         job: darkJob('#e23b3b'),
+        codeKeyword: '#ff8a7a', codeString: '#199e70', codeNumber: '#c98500', codeName: '#3987e5', codeComment: '#a3857d', diffAdded: '#251e1e', diffRemoved: '#32191c',
         series: SERIES_DARK,
     },
     midnight: {

@@ -67,6 +67,17 @@ type Palette = {
     warning: string;
     success: string;
     info: string;
+    // Code (CodeEditor) and text diffs (TextDiff), added in 0.24.0. Each
+    // code colour is at least 4.5:1 on ground, panel and card; a diff
+    // surface keeps text at 7:1. Optional in the type, so a palette written
+    // before 0.24.0 still compiles; such a palette draws Oxide's values.
+    codeKeyword?: string;
+    codeString?: string;
+    codeNumber?: string;
+    codeName?: string;
+    codeComment?: string;
+    diffAdded?: string;
+    diffRemoved?: string;
     job: {
         coordinator: string;
         builder: string;
@@ -92,7 +103,7 @@ export const studioDark: Palette = {
     text: '#ece6df',
     textMuted: '#c9c0b6',
     textFaint: '#a39a90',
-    textQuiet: '#8a8178',
+    textQuiet: '#938b82',
     textBody: '#e2dbd2',
     textDim: '#6a6158',
     accent: '#e8743b',
@@ -119,6 +130,13 @@ export const studioDark: Palette = {
     warning: '#e5a83b',
     success: '#4cc38a',
     info: '#6ea8d9',
+    codeKeyword: '#f0a070',
+    codeString: '#199e70',
+    codeNumber: '#c98500',
+    codeName: '#3987e5',
+    codeComment: '#a39a90',
+    diffAdded: '#24382a',
+    diffRemoved: '#43231f',
     job: {
         coordinator: '#f2b35b',
         builder: '#e8743b',
@@ -146,7 +164,7 @@ const colours = Object.fromEntries(
     Object.entries(studioDark)
         .filter(([, v]) => typeof v === 'string')
         .map(([k, v]) => [k, asVar(k, v as string)]),
-) as Omit<Palette, 'job' | 'series'>;
+) as Required<Omit<Palette, 'job' | 'series'>>;
 
 const job = Object.fromEntries(
     Object.entries(studioDark.job).map(([k, v]) => [k, asVar(`job.${k}`, v)]),

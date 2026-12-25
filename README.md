@@ -70,6 +70,7 @@ npm install @quantumwake/terminal-ux-components \
 | `lucide-react` | `>=0.4` | Icons in checkboxes, tag fields, menus, tab views, dialogs and more. |
 | `@headlessui/react` | `>=2` | `TerminalDialog`, `TerminalDialogConfirmation`, `TerminalDropdown`, `TerminalDataTable2`. |
 | `@heroicons/react` | `>=2` | `TerminalDropdown`, `TerminalDialogConfirmation`. |
+| `@codemirror/*` (state, view, commands, language, lint, search, lang-json, legacy-modes), `@lezer/highlight` | see `package.json` | Only the `/code-editor` entry (`CodeEditor`). Optional: the main entry never imports them. |
 
 > **Install all three of `lucide-react`, `@headlessui/react` and
 > `@heroicons/react`**, even though `package.json` marks them optional. The
@@ -79,6 +80,20 @@ npm install @quantumwake/terminal-ux-components \
 
 The package is client-side React: in the Next.js App Router, import it from
 files marked `'use client'`.
+
+**The code editor** is a second entry,
+`@quantumwake/terminal-ux-components/code-editor`, so a page that does not
+edit code does not load CodeMirror. The CodeMirror packages are optional
+peer dependencies: an app that does not use the code editor does not
+install them. An app that uses `/code-editor` installs them itself:
+
+```bash
+npm install @codemirror/state @codemirror/view @codemirror/commands @codemirror/language @codemirror/lint @codemirror/search @codemirror/lang-json @codemirror/legacy-modes @lezer/highlight
+```
+
+As peers they are the app's own copies, so the app, this package and
+`terminal-ux-dashboard-components` share one `@codemirror/state` (two
+copies break CodeMirror's extension checks).
 
 ## Styling setup
 
@@ -336,6 +351,8 @@ and the shell components' props are summarised in the
 |---|---|
 | `AppShell` (+ `useAppShell`) | The console frame: `top`, `side`, `status` and content; the side menu collapses to a rail and becomes a drawer below 760px of shell width. |
 | `TopMenu` | Top bar: brand, organization switcher, sections, a trailing slot, a person chip. |
+| `OrganizationSwitcher` | The organization chip and its menu (what `TopMenu` draws), alone; `pending` while a switch runs, `filterAt` for a find field. |
+| `ToastProvider` (+ `useToast`) | A toast queue: a dot and a word per tone, polite or assertive live region, a time that stops under the pointer or focus, F8 to reach it. |
 | `SideMenu` | Left navigation: groups, icons, badges, descriptions, collapsible groups. |
 | `CommandSearch` (+ `matchesQuery`) | Search field for the side menu: filters local items, queries async sources, arrow keys and Enter. |
 | `StatusBar` | Bottom line: connection state, organization, user, custom segments, theme, version. |
@@ -376,6 +393,8 @@ and the shell components' props are summarised in the
 | `TerminalInfoButton` **TW** | An info icon with a tooltip. |
 | `TerminalMeter` **TW** | A ratio as a bar, with threshold and caption. |
 | `TerminalCursor` **TW** | A blinking terminal cursor. |
+| `SchemaForm` (+ `compileSchema`, `validateSchemaValue`, `schemaInitialValue`, `toPointer`, `SchemaError`) | A form from a JSON Schema (the subset the Alethic API uses); problems at a JSON Pointer, from the schema or the server; refuses a schema it cannot show. |
+| `CodeEditor` (from `/code-editor`, + `isCodeLanguage`, `placeProblem`, `jsonPointerRange`) | CodeMirror 6 in the theme's colours: CEL, Lua, JSON, plain text; read only; problems by offset, line and column, or JSON Pointer, listed under the text. |
 
 ### Data and tables
 
@@ -391,6 +410,8 @@ and the shell components' props are summarised in the
 | `FilterChips` | Filter pills with counts. |
 | `ListPicker` | A search box over a card per item. |
 | `StatusDot` | A state as a dot and a word. |
+| `TextDiff` (+ `diffLines`, `splitLines`) | Two versions of a text, unified or side by side; a sign and a word per changed line; unchanged runs fold. |
+| `FileTree` (+ `pathsToTreeItems`, `compareFiles`) | Files and folders as a WAI-ARIA tree on `groupTree`: arrows, Home, End, type-ahead, `*`. |
 
 ### Menus and dialogs
 
@@ -478,21 +499,26 @@ For a question before a change, with the action on the button and "Cancel" besid
 <form style={{ display: 'grid', gap: 14 }}>
   <div>
     <TerminalLabel htmlFor="name" required>Name</TerminalLabel>
-    <TerminalInput name="name" value={name} onChange={(e) => setName(e.target.value)} />
+    <TerminalInput id="name" name="name" required value={name} onChange={(e) => setName(e.target.value)} />
   </div>
   <div>
-    <TerminalLabel>Tier</TerminalLabel>
-    <TerminalSelect value={tier} onChange={setTier} options={[
+    <TerminalLabel htmlFor="tier">Tier</TerminalLabel>
+    <TerminalSelect id="tier" name="tier" value={tier} onChange={setTier} options={[
       { value: 'disk', label: 'Disk' },
       { value: 'archive', label: 'Archive', disabled: true, hint: 'coming soon' },
     ]} />
   </div>
   <TerminalToggle label="Replicate" description="Keep three copies." checked={replicate} onChange={setReplicate} />
+  <TerminalButton type="submit">Save</TerminalButton>
 </form>
 ```
 
 `TerminalInput.onChange` gets the DOM event; `TerminalSelect.onChange` and
-`TerminalToggle.onChange` get the value.
+`TerminalToggle.onChange` get the value. `TerminalInput` and
+`TerminalSelect` pass `id`, `name`, `required`, `aria-label`,
+`aria-labelledby`, `aria-describedby` and `aria-invalid` to the native
+element. A `TerminalButton` is `type="button"` unless you give
+`type="submit"` (since 0.24.0).
 
 ### Resizable split panes
 
@@ -572,7 +598,9 @@ Terse rules for generating correct code with this package.
 
 - **Import** every component, hook, type and token from the package root:
   `import { TerminalTable, studio } from '@quantumwake/terminal-ux-components'`.
-  There are no subpath exports and no default exports. Types:
+  The one subpath is `@quantumwake/terminal-ux-components/code-editor`
+  (`CodeEditor` and its helpers); it needs the CodeMirror optional peers
+  installed (`@codemirror/*`, `@lezer/highlight`, see Install). There are no default exports. Types:
   `import type { TerminalTableColumn } from '@quantumwake/terminal-ux-components'`.
 - **Peers**: install `react` and `react-dom` (18+), `lucide-react`,
   `@headlessui/react`, `@heroicons/react`; the bundle entry imports all of
@@ -610,6 +638,14 @@ Terse rules for generating correct code with this package.
     `Window` `rect` + `onRectChange` (or `defaultRect`);
     `TerminalTabViewSection` `collapsed` + `onToggle` (or
     `defaultCollapsed`).
+  - `SchemaForm`: `value` + `onChange(value)`; `onSubmit(value)` only
+    when the value has no problem. `CodeEditor`: `value` + `onChange(text)`.
+    `FileTree`: `selected` + `onSelect(id, item)`, `expanded` +
+    `onExpandedChange` (or `defaultExpanded`). `TextDiff`: `view` +
+    `onViewChange`.
+- **Buttons in forms**: `TerminalButton` is `type="button"` by default;
+  give `type="submit"` to the button that sends the form (`form={id}` from
+  outside it).
 - **Callback shapes**: `TerminalInput.onChange(event)`;
   `TerminalSelect.onChange(value)`; `TerminalToggle.onChange(checked)`;
   `TerminalCheckbox.onChange({ target: { checked } })`;
@@ -617,7 +653,9 @@ Terse rules for generating correct code with this package.
 - **Pitfalls**: `TerminalSplit` has no intrinsic size and its panes are
   flex containers; `TerminalTabViewSection.items` is a `Record`, not an
   array; `TerminalDialogConfirmation`'s buttons say Discard / Confirm until
-  you give `acceptLabel`; `StatTile`, `ContentPanel` and `ActionCard` take `span` (of 12)
+  you give `acceptLabel`; `useToast()` throws outside a `ToastProvider`;
+  `CodeEditor` throws a `RangeError` for a language it does not know (check
+  with `isCodeLanguage`); `StatTile`, `ContentPanel` and `ActionCard` take `span` (of 12)
   and belong inside `PanelGrid`; `AppShell` needs a height
   (`height="100vh"` at the page root).
 - **API docs**: the types in `dist/index.d.ts` are the source of truth.
